@@ -1,0 +1,992 @@
+/* SG Finance Tracker PWA — Zero-build, offline-first, Supabase + Google Sheets sync */
+(function () {
+  "use strict";
+
+  const STORAGE_KEY = "sg_finance_pwa_state_v1";
+  const CFG_KEY = "sg_finance_pwa_sync_cfg_v1";
+  const THEME_KEY = "sg_finance_pwa_theme_v1";
+
+  const DEFAULT_STATE = {
+    updated_at: new Date().toISOString(),
+    profile: {
+      name: "My SG Profile",
+      age: 28,
+      residency: "Singapore Citizen",
+      monthly_salary_gross: 6200,
+      annual_bonus_months: 2,
+      other_annual_income: 0
+    },
+    cpf: { oa: 52400, sa: 19800, ma: 21600, ra: 0 },
+    assets: [
+      { id: "hysa", name: "High-Yield Savings (DBS/OCBC/UOB)", category: "Cash", value: 32000, yield_pct: 3.5 },
+      { id: "tbill", name: "6-Month Singapore T-Bills", category: "Cash Equivalent", value: 20000, yield_pct: 2.9 },
+      { id: "ssb", name: "Singapore Savings Bonds (SSB)", category: "Bonds", value: 15000, yield_pct: 2.8 },
+      { id: "etf", name: "Global ETFs (CSPX / VWRA)", category: "Investments", value: 48000, yield_pct: 7.0 },
+      { id: "srs", name: "SRS Investment Account", category: "SRS", value: 8500, yield_pct: 5.5 }
+    ],
+    liabilities: [
+      { id: "cc", name: "Credit Card Statement", category: "Short-term", value: 1450 }
+    ],
+    monthly_budget: [
+      { category: "Food & Hawker", budget: 650 },
+      { category: "Transport", budget: 220 },
+      { category: "Parents Allowance", budget: 500 },
+      { category: "Insurance", budget: 280 },
+      { category: "Telco & Bills", budget: 90 },
+      { category: "Shopping & Lifestyle", budget: 400 },
+      { category: "Travel Fund", budget: 250 },
+      { category: "Investments (DCA)", budget: 1500 }
+    ],
+    goals: [
+      { id: "emergency", name: "Emergency Fund (6 Months)", target: 15000, current: 15000, funding_source: "Cash (HYSA)", target_date: "2026-12" },
+      { id: "bto_dp", name: "4-Room BTO Downpayment + BSD", target: 128000, current: 84400, funding_source: "CPF OA + Cash/T-Bills", target_date: "2028-06" },
+      { id: "reno", name: "Renovation & Furnishings", target: 55000, current: 18000, funding_source: "SSB + Cash", target_date: "2029-03" },
+      { id: "wedding", name: "Wedding / Milestone", target: 35000, current: 12000, funding_source: "Cash Savings", target_date: "2028-12" },
+      { id: "fire_35", name: "Age-35 Net Worth Milestone", target: 500000, current: 215850, funding_source: "All Assets + CPF", target_date: "2033-12" }
+    ],
+    tax: {
+      ya: 2027,
+      srs_contribution: 0,
+      rstu_self: 0,
+      rstu_family: 0,
+      other_reliefs: 0,
+      donations_250_pct: 0
+    },
+    transactions: [
+      { id: "tx-1", date: "2026-12-28", type: "expense", category: "Food & Hawker", amount: 7.50, method: "PayNow", note: "Chicken rice + kopi" },
+      { id: "tx-2", date: "2026-12-29", type: "expense", category: "Transport", amount: 2.17, method: "Card", note: "MRT commute" },
+      { id: "tx-3", date: "2026-12-30", type: "expense", category: "Telco & Bills", amount: 18.00, method: "Card", note: "SIM-only mobile plan" },
+      { id: "tx-4", date: "2026-12-30", type: "expense", category: "Food & Hawker", amount: 32.00, method: "Card", note: "Dinner with friends" }
+    ],
+    btoSim: { price: 480000, loanType: "hdb", tenure: 25, bankRate: 2.9, grant: 0 }
+  };
+
+  const DEFAULT_CFG = {
+    gsheetUrl: "",
+    gsheetSecret: "",
+    gsheetAutoPush: true,
+    supabaseUrl: "",
+    supabaseAnonKey: "",
+    supabaseProfileId: "default",
+    supabaseAutoSync: false,
+    lastSyncedAt: ""
+  };
+
+  const OW_CAP = 8000;
+  const ANNUAL_CAP = 102000;
+  const SUMS = {
+    2026: { brs: 110200, frs: 220400, ers: 440800, bhs: 79000 },
+    2027: { brs: 114100, frs: 228200, ers: 456400, bhs: 83000 }
+  };
+  const CPF_BANDS = [
+    [35, 0.20, 0.17, 0.23, 0.06, 0.08],
+    [45, 0.20, 0.17, 0.21, 0.07, 0.09],
+    [50, 0.20, 0.17, 0.19, 0.08, 0.10],
+    [55, 0.20, 0.17, 0.15, 0.115, 0.105],
+    [60, 0.18, 0.16, 0.12, 0.115, 0.105],
+    [65, 0.125, 0.125, 0.035, 0.11, 0.105],
+    [70, 0.075, 0.09, 0.01, 0.05, 0.105],
+    [120, 0.05, 0.075, 0.01, 0.01, 0.105]
+  ];
+  const TAX_BRACKETS = [
+    [20000, 0], [30000, 0.02], [40000, 0.035], [80000, 0.07],
+    [120000, 0.115], [160000, 0.15], [200000, 0.18], [240000, 0.19],
+    [280000, 0.195], [320000, 0.20], [500000, 0.22], [1000000, 0.23], [Infinity, 0.24]
+  ];
+
+  let state = loadJSON(STORAGE_KEY, DEFAULT_STATE);
+  let cfg = loadJSON(CFG_KEY, DEFAULT_CFG);
+  let activeTab = window.innerWidth < 768 ? "add" : "overview";
+  let selectedCat = state.monthly_budget[0]?.category || "Food & Hawker";
+  let selectedMethod = "PayNow";
+  let syncStatus = { kind: "idle", label: "Local" };
+
+  function loadJSON(key, fallback) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return structuredClone(fallback);
+      return { ...structuredClone(fallback), ...JSON.parse(raw) };
+    } catch { return structuredClone(fallback); }
+  }
+
+  function saveState(touchTimestamp = true) {
+    if (touchTimestamp) state.updated_at = new Date().toISOString();
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+    if (touchTimestamp && cfg.supabaseUrl && cfg.supabaseAnonKey && cfg.supabaseAutoSync) {
+      pushSupabase(true);
+    }
+  }
+
+  function saveCfg() {
+    try { localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); } catch {}
+    updateSyncPill();
+  }
+
+  function toast(msg) {
+    const el = document.getElementById("toast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  function updateSyncPill() {
+    const dot = document.getElementById("syncDot");
+    const lbl = document.getElementById("syncLabel");
+    if (!dot || !lbl) return;
+    const hasCloud = !!(cfg.supabaseUrl && cfg.supabaseAnonKey) || !!cfg.gsheetUrl;
+    if (syncStatus.kind === "err") {
+      dot.className = "sync-dot err";
+      lbl.textContent = syncStatus.label || "Sync err";
+    } else if (syncStatus.kind === "ok") {
+      dot.className = "sync-dot ok";
+      lbl.textContent = syncStatus.label || "Synced";
+    } else if (hasCloud) {
+      dot.className = "sync-dot warn";
+      lbl.textContent = "Ready";
+    } else {
+      dot.className = "sync-dot";
+      lbl.textContent = "Local";
+    }
+  }
+
+  // ---------- Calculators ----------
+  const fmt = (n, d = 0) => (n < 0 ? "-" : "") + "S$" + Math.abs(n).toLocaleString("en-SG", { minimumFractionDigits: d, maximumFractionDigits: d });
+  const todayISO = () => new Date().toISOString().slice(0, 10);
+  const monthISO = () => todayISO().slice(0, 7);
+
+  function calcCpf(age, sal, bonusM) {
+    const [, empR, erR, oaR, saR, maR] = CPF_BANDS.find(b => age <= b[0]) || CPF_BANDS[CPF_BANDS.length - 1];
+    const totR = empR + erR;
+    const owM = Math.min(sal, OW_CAP);
+    const awCap = Math.max(0, ANNUAL_CAP - owM * 12);
+    const awY = Math.min(sal * bonusM, awCap);
+    const subjY = owM * 12 + awY;
+    const empM = Math.round(owM * empR);
+    const erM = Math.round(owM * erR);
+    const totM = empM + erM;
+    return {
+      owM, awCap, empM, erM, totM,
+      takeHomeM: sal - empM,
+      oaM: totM * (oaR / totR),
+      saM: totM * (saR / totR),
+      maM: totM * (maR / totR),
+      empY: subjY * empR,
+      totY: subjY * totR
+    };
+  }
+
+  function calcExtraInterest(age, oa, sa, ma) {
+    const capOa = Math.min(oa, 20000);
+    if (age < 55) return Math.min(60000, capOa + sa + ma) * 0.01;
+    const c = capOa + sa + ma;
+    return Math.min(30000, c) * 0.02 + Math.min(30000, Math.max(0, c - 30000)) * 0.01;
+  }
+
+  function calcTax(override = {}) {
+    const p = state.profile;
+    const t = { ...state.tax, ...override };
+    const c = calcCpf(p.age, p.monthly_salary_gross, p.annual_bonus_months);
+    const gross = p.monthly_salary_gross * (12 + p.annual_bonus_months) + (p.other_annual_income || 0);
+    const donDed = (t.donations_250_pct || 0) * 2.5;
+    const assessable = Math.max(0, gross - donDed);
+    const earned = p.age < 55 ? 1000 : (p.age < 60 ? 6000 : 8000);
+    const srsCap = p.residency === "Foreigner" ? 35700 : 15300;
+    const srs = Math.min(srsCap, Math.max(0, t.srs_contribution || 0));
+    const rstuSelf = Math.min(8000, Math.max(0, t.rstu_self || 0));
+    const rstuFam = Math.min(8000, Math.max(0, t.rstu_family || 0));
+    const reliefs = Math.min(80000, earned + c.empY + srs + rstuSelf + rstuFam + (t.other_reliefs || 0));
+    const ci = Math.max(0, assessable - reliefs);
+    let tax = 0, prev = 0, marginal = 0;
+    const rows = [];
+    for (const [upper, rate] of TAX_BRACKETS) {
+      if (ci > prev) {
+        const slice = Math.min(ci, upper) - prev;
+        tax += slice * rate;
+        marginal = rate;
+        rows.push({
+          band: upper === Infinity ? `Above S$${prev.toLocaleString()}` : `S$${prev.toLocaleString()}–S$${upper.toLocaleString()}`,
+          rate: (rate * 100).toFixed(1) + "%",
+          tax: slice * rate
+        });
+        prev = upper;
+      } else break;
+    }
+    return { gross, donDed, earned, cpfRelief: c.empY, srsCap, srs, rstuSelf, rstuFam, reliefs, ci, tax, marginal, rows, effRate: gross > 0 ? (tax / gross) * 100 : 0 };
+  }
+
+  function calcBsd(price) {
+    const tiers = [[180000, 0.01], [180000, 0.02], [640000, 0.03], [500000, 0.04], [1500000, 0.05], [Infinity, 0.06]];
+    let rem = price, duty = 0;
+    for (const [cap, r] of tiers) {
+      if (rem <= 0) break;
+      const take = Math.min(rem, cap);
+      duty += take * r;
+      rem -= take;
+    }
+    return duty;
+  }
+
+  function calcMortgage(principal, ratePct, years) {
+    const r = (ratePct / 100) / 12;
+    const n = years * 12;
+    if (principal <= 0) return 0;
+    if (r === 0) return principal / n;
+    return principal * (r * Math.pow(1 + r, n)) / (Math.pow(1 + r, n) - 1);
+  }
+
+  function getMonthSpendByCat(ym = monthISO()) {
+    const map = {};
+    for (const tx of state.transactions) {
+      if (tx.date && tx.date.startsWith(ym) && (tx.type || "expense") === "expense") {
+        map[tx.category] = (map[tx.category] || 0) + Number(tx.amount || 0);
+      }
+    }
+    return map;
+  }
+
+  function getTotals() {
+    const cashEquiv = state.assets.filter(a => a.category === "Cash" || a.category === "Cash Equivalent").reduce((s, a) => s + a.value, 0);
+    const otherAssets = state.assets.filter(a => a.category !== "Cash" && a.category !== "Cash Equivalent").reduce((s, a) => s + a.value, 0);
+    const assetsTotal = cashEquiv + otherAssets;
+    const liabTotal = state.liabilities.reduce((s, l) => s + l.value, 0);
+    const cpfTotal = state.cpf.oa + state.cpf.sa + state.cpf.ma + (state.cpf.ra || 0);
+    return { cashEquiv, otherAssets, assetsTotal, liabTotal, cpfTotal, netWorth: assetsTotal + cpfTotal - liabTotal };
+  }
+
+  // ---------- CSV Export (Google Sheets Ready) ----------
+  function csvEscape(val) {
+    const s = String(val ?? "");
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  }
+
+  function downloadFile(filename, content, mime = "text/csv;charset=utf-8;") {
+    const blob = new Blob([content], { type: mime });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    toast(`Downloaded ${filename}`);
+  }
+
+  function exportTransactionsCsv() {
+    const header = ["ID", "Date", "Type", "Category", "Amount_SGD", "Method", "Note"];
+    const rows = state.transactions.map(t => [t.id, t.date, t.type || "expense", t.category, Number(t.amount).toFixed(2), t.method || "PayNow", t.note || ""]);
+    const csv = [header, ...rows].map(r => r.map(csvEscape).join(",")).join("\n");
+    downloadFile("sg_finance_transactions.csv", csv);
+  }
+
+  function exportFullSummaryCsv() {
+    const lines = [];
+    const t = getTotals();
+    const c = calcCpf(state.profile.age, state.profile.monthly_salary_gross, state.profile.annual_bonus_months);
+    const tx = calcTax();
+
+    lines.push(["SECTION", "ITEM", "VALUE_OR_DETAIL", "EXTRA"].map(csvEscape).join(","));
+    lines.push(["Summary", "Net Worth (SGD)", t.netWorth.toFixed(2), `Updated ${state.updated_at}`].map(csvEscape).join(","));
+    lines.push(["Summary", "Total Assets (excl CPF)", t.assetsTotal.toFixed(2), ""].map(csvEscape).join(","));
+    lines.push(["Summary", "Total CPF", t.cpfTotal.toFixed(2), `OA=${state.cpf.oa}, SA=${state.cpf.sa}, MA=${state.cpf.ma}`].map(csvEscape).join(","));
+    lines.push(["Summary", "Total Liabilities", t.liabTotal.toFixed(2), ""].map(csvEscape).join(","));
+    lines.push(["Summary", "Monthly Take-Home", c.takeHomeM.toFixed(2), `CPF Emp=${c.empM}, Er=${c.erM}`].map(csvEscape).join(","));
+    lines.push(["Summary", "YA 2027 Est. Tax", tx.tax.toFixed(2), `Chargeable=${tx.ci.toFixed(2)}`].map(csvEscape).join(","));
+    lines.push("");
+
+    lines.push(["ASSETS", "NAME", "CATEGORY", "VALUE_SGD"].map(csvEscape).join(","));
+    for (const a of state.assets) lines.push(["Asset", a.name, a.category, Number(a.value).toFixed(2)].map(csvEscape).join(","));
+    for (const l of state.liabilities) lines.push(["Liability", l.name, l.category, (-Number(l.value)).toFixed(2)].map(csvEscape).join(","));
+    lines.push("");
+
+    lines.push(["GOALS", "NAME", "CURRENT_SGD", "TARGET_SGD", "TARGET_DATE"].map(csvEscape).join(","));
+    for (const g of state.goals) lines.push(["Goal", g.name, g.current, g.target, g.target_date].map(csvEscape).join(","));
+    lines.push("");
+
+    lines.push(["TRANSACTIONS", "DATE", "CATEGORY", "AMOUNT_SGD", "METHOD", "NOTE"].map(csvEscape).join(","));
+    for (const r of state.transactions) lines.push(["Tx", r.date, r.category, Number(r.amount).toFixed(2), r.method || "", r.note || ""].map(csvEscape).join(","));
+
+    downloadFile("sg_finance_full_snapshot.csv", lines.join("\n"));
+  }
+
+  // ---------- Google Sheets Sync (via Apps Script Web App) ----------
+  async function pushGoogleSheet(silent = false) {
+    if (!cfg.gsheetUrl) { if (!silent) toast("Enter your Google Apps Script URL first."); return; }
+    try {
+      syncStatus = { kind: "warn", label: "Syncing..." };
+      updateSyncPill();
+      const res = await fetch(cfg.gsheetUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" }, // avoids CORS preflight on Apps Script
+        body: JSON.stringify({
+          action: "push_all",
+          secret: cfg.gsheetSecret || "",
+          payload: state
+        })
+      });
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "Apps Script rejected request");
+      cfg.lastSyncedAt = new Date().toLocaleString("en-SG");
+      syncStatus = { kind: "ok", label: "Sheet OK" };
+      saveCfg();
+      if (!silent) toast("Pushed all data to Google Sheet!");
+    } catch (err) {
+      syncStatus = { kind: "err", label: "Sheet err" };
+      updateSyncPill();
+      if (!silent) toast("Google Sheet sync failed: " + err.message);
+    }
+  }
+
+  async function appendTxToGoogleSheet(tx) {
+    if (!cfg.gsheetUrl || !cfg.gsheetAutoPush) return;
+    try {
+      await fetch(cfg.gsheetUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({
+          action: "append_tx",
+          secret: cfg.gsheetSecret || "",
+          tx
+        })
+      });
+      cfg.lastSyncedAt = new Date().toLocaleString("en-SG");
+      syncStatus = { kind: "ok", label: "Sheet OK" };
+      saveCfg();
+    } catch {
+      syncStatus = { kind: "warn", label: "Offline" };
+      updateSyncPill();
+    }
+  }
+
+  async function pullGoogleSheet() {
+    if (!cfg.gsheetUrl) { toast("Enter your Google Apps Script URL first."); return; }
+    try {
+      syncStatus = { kind: "warn", label: "Pulling..." };
+      updateSyncPill();
+      const url = new URL(cfg.gsheetUrl);
+      url.searchParams.set("action", "pull_all");
+      if (cfg.gsheetSecret) url.searchParams.set("secret", cfg.gsheetSecret);
+      const res = await fetch(url.toString());
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || "Pull failed");
+      if (data.payload) {
+        state = { ...structuredClone(DEFAULT_STATE), ...data.payload };
+        saveState(false);
+      }
+      cfg.lastSyncedAt = new Date().toLocaleString("en-SG");
+      syncStatus = { kind: "ok", label: "Pulled" };
+      saveCfg();
+      render();
+      toast("Synced from Google Sheet!");
+    } catch (err) {
+      syncStatus = { kind: "err", label: "Pull err" };
+      updateSyncPill();
+      toast("Pull failed: " + err.message);
+    }
+  }
+
+  // ---------- Supabase REST Sync (zero SDK needed) ----------
+  async function pushSupabase(silent = false) {
+    if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) {
+      if (!silent) toast("Enter Supabase URL & Anon Key first.");
+      return;
+    }
+    try {
+      const base = cfg.supabaseUrl.replace(/\/+$/, "");
+      const res = await fetch(`${base}/rest/v1/sg_finance_state`, {
+        method: "POST",
+        headers: {
+          "apikey": cfg.supabaseAnonKey,
+          "Authorization": `Bearer ${cfg.supabaseAnonKey}`,
+          "Content-Type": "application/json",
+          "Prefer": "resolution=merge-duplicates,return=minimal"
+        },
+        body: JSON.stringify({
+          id: cfg.supabaseProfileId || "default",
+          data: state,
+          updated_at: new Date().toISOString()
+        })
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      cfg.lastSyncedAt = new Date().toLocaleString("en-SG");
+      syncStatus = { kind: "ok", label: "Cloud OK" };
+      saveCfg();
+      if (!silent) toast("Saved to Supabase cloud!");
+    } catch (err) {
+      syncStatus = { kind: "err", label: "Cloud err" };
+      updateSyncPill();
+      if (!silent) toast("Supabase push failed: " + err.message);
+    }
+  }
+
+  async function pullSupabase() {
+    if (!cfg.supabaseUrl || !cfg.supabaseAnonKey) {
+      toast("Enter Supabase URL & Anon Key first.");
+      return;
+    }
+    try {
+      const base = cfg.supabaseUrl.replace(/\/+$/, "");
+      const id = encodeURIComponent(cfg.supabaseProfileId || "default");
+      const res = await fetch(`${base}/rest/v1/sg_finance_state?id=eq.${id}&select=data,updated_at`, {
+        headers: {
+          "apikey": cfg.supabaseAnonKey,
+          "Authorization": `Bearer ${cfg.supabaseAnonKey}`
+        }
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const rows = await res.json();
+      if (!rows.length) { toast("No cloud record yet for this Profile ID."); return; }
+      state = { ...structuredClone(DEFAULT_STATE), ...rows[0].data };
+      saveState(false);
+      cfg.lastSyncedAt = new Date().toLocaleString("en-SG");
+      syncStatus = { kind: "ok", label: "Cloud OK" };
+      saveCfg();
+      render();
+      toast("Loaded latest data from Supabase!");
+    } catch (err) {
+      syncStatus = { kind: "err", label: "Cloud err" };
+      updateSyncPill();
+      toast("Supabase pull failed: " + err.message);
+    }
+  }
+
+  // ---------- Views ----------
+  function viewAdd() {
+    const today = todayISO();
+    const todayTotal = state.transactions.filter(t => t.date === today && (t.type || "expense") === "expense").reduce((s, t) => s + Number(t.amount), 0);
+    const monthMap = getMonthSpendByCat();
+    const monthTotal = Object.values(monthMap).reduce((s, v) => s + v, 0);
+    const presets = [4.5, 6.5, 10, 18, 30];
+
+    return `
+      <div class="grid-2">
+        <section class="card">
+          <h2>Quick Expense Entry</h2>
+          <form id="quickAddForm" class="stack" style="gap:12px;">
+            <div class="amount-hero">
+              <span>S$</span>
+              <input id="qaAmount" type="number" inputmode="decimal" step="0.01" min="0.01" placeholder="0.00" required />
+            </div>
+            <div class="chips">
+              ${presets.map(p => `<button type="button" class="chip qa-preset" data-val="${p}">+${fmt(p, p % 1 ? 2 : 0)}</button>`).join("")}
+            </div>
+            <div>
+              <div class="kpi-label" style="margin-bottom:6px;">Category</div>
+              <div class="chips">
+                ${state.monthly_budget.map(b => `<button type="button" class="chip qa-cat ${b.category === selectedCat ? "active" : ""}" data-cat="${b.category}">${b.category}</button>`).join("")}
+              </div>
+            </div>
+            <div>
+              <div class="kpi-label" style="margin-bottom:6px;">Payment Method</div>
+              <div class="chips">
+                ${["PayNow", "Card", "Cash", "CPF"].map(m => `<button type="button" class="chip qa-method ${m === selectedMethod ? "active" : ""}" data-method="${m}">${m}</button>`).join("")}
+              </div>
+            </div>
+            <div class="grid-2" style="gap:10px;">
+              <label class="field">Date<input id="qaDate" type="date" value="${today}" required /></label>
+              <label class="field">Note<input id="qaNote" type="text" placeholder="e.g. Kopi & kaya toast" /></label>
+            </div>
+            <button type="submit" class="btn btn-primary btn-block">Save Expense</button>
+          </form>
+        </section>
+
+        <section class="card stack" style="gap:12px;">
+          <div class="grid-2" style="gap:10px;">
+            <div style="background:var(--bg);padding:12px;border-radius:10px;border:1px solid var(--border);">
+              <div class="kpi-label">Spent Today</div>
+              <div class="kpi-val">${fmt(todayTotal, 2)}</div>
+            </div>
+            <div style="background:var(--bg);padding:12px;border-radius:10px;border:1px solid var(--border);">
+              <div class="kpi-label">This Month (${monthISO()})</div>
+              <div class="kpi-val">${fmt(monthTotal, 2)}</div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <h2 style="margin:0;">Recent Transactions</h2>
+            <button class="btn btn-sm" id="btnQuickCsv">Export CSV</button>
+          </div>
+          <div>
+            ${state.transactions.slice(-8).reverse().map(tx => `
+              <div class="row">
+                <div style="min-width:0;">
+                  <div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${tx.note || tx.category}</div>
+                  <div class="kpi-label">${tx.date} · ${tx.category} · ${tx.method || "PayNow"}</div>
+                </div>
+                <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                  <span class="mono" style="font-weight:600;">-${fmt(tx.amount, 2)}</span>
+                  <button class="btn btn-sm btn-danger qa-del" data-id="${tx.id}" title="Delete">×</button>
+                </div>
+              </div>
+            `).join("") || `<div class="muted" style="font-size:12px;">No transactions yet.</div>`}
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
+  function viewOverview() {
+    const t = getTotals();
+    const c = calcCpf(state.profile.age, state.profile.monthly_salary_gross, state.profile.annual_bonus_months);
+    const monthMap = getMonthSpendByCat();
+    const spend = state.monthly_budget.filter(b => !b.category.includes("DCA")).reduce((s, b) => s + (monthMap[b.category] || 0), 0);
+    const surplus = c.takeHomeM - spend;
+    const tx = calcTax();
+
+    return `
+      <div class="grid-4">
+        <div class="card"><div class="kpi-label">Total Net Worth</div><div class="kpi-val">${fmt(t.netWorth)}</div><div class="kpi-sub">Liab: -${fmt(t.liabTotal)}</div></div>
+        <div class="card"><div class="kpi-label">Liquid + Invest</div><div class="kpi-val">${fmt(t.assetsTotal)}</div><div class="kpi-sub">Cash/T-Bills: ${fmt(t.cashEquiv)}</div></div>
+        <div class="card"><div class="kpi-label">CPF Total</div><div class="kpi-val">${fmt(t.cpfTotal)}</div><div class="kpi-sub">OA ${fmt(state.cpf.oa)}</div></div>
+        <div class="card"><div class="kpi-label">Monthly Surplus</div><div class="kpi-val">${fmt(surplus)}</div><div class="kpi-sub">Take-home ${fmt(c.takeHomeM)}</div></div>
+      </div>
+
+      <div class="grid-2">
+        <section class="card">
+          <h2>Monthly Budget (${monthISO()})</h2>
+          <div class="stack" style="gap:10px;">
+            ${state.monthly_budget.map(b => {
+              const act = monthMap[b.category] || 0;
+              const pct = Math.min(100, b.budget > 0 ? (act / b.budget) * 100 : 0);
+              const over = act > b.budget;
+              return `
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+                    <span>${b.category}</span>
+                    <span class="mono ${over ? "text-danger" : "muted"}">${fmt(act, 0)} / ${fmt(b.budget, 0)}</span>
+                  </div>
+                  <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${over ? "var(--danger)" : "var(--primary)"};"></div></div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </section>
+
+        <section class="card stack" style="gap:12px;">
+          <h2>Assets &amp; YA 2027 Tax Snapshot</h2>
+          ${state.assets.map((a, i) => `
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;">
+              <span>${a.name}</span>
+              <input class="asset-edit mono" data-i="${i}" type="number" step="100" value="${a.value}" style="width:120px;text-align:right;padding:5px 8px;" />
+            </div>
+          `).join("")}
+          <div style="padding-top:10px;border-top:1px solid var(--border);font-size:12px;" class="muted">
+            YA 2027 est. tax: <strong style="color:var(--fg);">${fmt(tx.tax)}</strong> (marginal ${(tx.marginal * 100).toFixed(1)}%).
+            Maxing S$15.3k SRS + S$8k RSTU saves <strong class="text-success">${fmt(Math.max(0, tx.tax - calcTax({ srs_contribution: 15300, rstu_self: 8000 }).tax))}</strong>.
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
+  function viewCpf() {
+    const p = state.profile;
+    const c = calcCpf(p.age, p.monthly_salary_gross, p.annual_bonus_months);
+    const baseInt = state.cpf.oa * 0.025 + state.cpf.sa * 0.04 + state.cpf.ma * 0.04;
+    const extraInt = calcExtraInterest(p.age, state.cpf.oa, state.cpf.sa, state.cpf.ma);
+    const s26 = SUMS[2026], s27 = SUMS[2027];
+    const frsPct = Math.min(100, (state.cpf.sa / s26.frs) * 100);
+    const bhsPct = Math.min(100, (state.cpf.ma / s26.bhs) * 100);
+
+    return `
+      <section class="card">
+        <h2>Salary &amp; CPF Balances (2026 OW cap S$8,000/mo · Annual S$102,000)</h2>
+        <div class="grid-3">
+          <label class="field">Age<input id="cpfAge" type="number" value="${p.age}" /></label>
+          <label class="field">Monthly Gross Salary (S$)<input id="cpfSal" type="number" step="100" value="${p.monthly_salary_gross}" /></label>
+          <label class="field">Annual Bonus (months)<input id="cpfBonus" type="number" step="0.5" value="${p.annual_bonus_months}" /></label>
+          <label class="field">OA Balance (S$)<input id="cpfOa" type="number" step="100" value="${state.cpf.oa}" /></label>
+          <label class="field">SA Balance (S$)<input id="cpfSa" type="number" step="100" value="${state.cpf.sa}" /></label>
+          <label class="field">MA Balance (S$)<input id="cpfMa" type="number" step="100" value="${state.cpf.ma}" /></label>
+        </div>
+      </section>
+
+      <div class="grid-4">
+        <div class="card"><div class="kpi-label">Monthly Take-Home</div><div class="kpi-val">${fmt(c.takeHomeM)}</div><div class="kpi-sub">Emp CPF -${fmt(c.empM)}</div></div>
+        <div class="card"><div class="kpi-label">Monthly CPF Inflow</div><div class="kpi-val">${fmt(c.totM)}</div><div class="kpi-sub">OA ${fmt(c.oaM)} · SA ${fmt(c.saM)}</div></div>
+        <div class="card"><div class="kpi-label">Base Interest / yr</div><div class="kpi-val">${fmt(baseInt)}</div><div class="kpi-sub">OA 2.5% · SA/MA 4.0%</div></div>
+        <div class="card"><div class="kpi-label">Extra Interest / yr</div><div class="kpi-val text-success">+${fmt(extraInt)}</div><div class="kpi-sub">+1% first S$60k</div></div>
+      </div>
+
+      <div class="grid-2">
+        <section class="card stack" style="gap:8px;">
+          <h2>SA vs FRS</h2>
+          <div style="display:flex;justify-content:space-between;font-size:12px;"><span>${fmt(state.cpf.sa)}</span><span class="mono">${frsPct.toFixed(1)}% of ${fmt(s26.frs)}</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${frsPct}%;background:var(--c2);"></div></div>
+          <div class="kpi-label">2027 FRS rises to ${fmt(s27.frs)} (BRS ${fmt(s27.brs)} · ERS ${fmt(s27.ers)})</div>
+        </section>
+        <section class="card stack" style="gap:8px;">
+          <h2>MA vs BHS</h2>
+          <div style="display:flex;justify-content:space-between;font-size:12px;"><span>${fmt(state.cpf.ma)}</span><span class="mono">${bhsPct.toFixed(1)}% of ${fmt(s26.bhs)}</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${bhsPct}%;background:var(--c3);"></div></div>
+          <div class="kpi-label">2027 BHS rises to ${fmt(s27.bhs)} (excess overflows to SA)</div>
+        </section>
+      </div>
+    `;
+  }
+
+  function viewBto() {
+    const s = state.btoSim;
+    const effPrice = Math.max(0, s.price - (s.grant || 0));
+    const dp = effPrice * 0.25;
+    const minCash = s.loanType === "bank" ? effPrice * 0.05 : 0;
+    const bsd = calcBsd(s.price);
+    const totalUpfront = dp + bsd + 2500;
+    const rate = s.loanType === "hdb" ? 2.6 : s.bankRate;
+    const mortgage = calcMortgage(effPrice * 0.75, rate, s.tenure);
+    const cashEquiv = getTotals().cashEquiv;
+    const diff = state.cpf.oa + cashEquiv - totalUpfront;
+
+    return `
+      <div class="grid-2">
+        <section class="card stack" style="gap:12px;">
+          <h2>Under-35 BTO / Resale Simulator</h2>
+          <label class="field">
+            <span style="display:flex;justify-content:space-between;"><span>Flat Price</span><strong class="mono">${fmt(s.price)}</strong></span>
+            <input id="btoPrice" type="range" min="250000" max="1000000" step="10000" value="${s.price}" />
+          </label>
+          <div class="grid-2" style="gap:10px;">
+            <label class="field">Loan Type
+              <select id="btoLoanType">
+                <option value="hdb" ${s.loanType === "hdb" ? "selected" : ""}>HDB Loan (2.6%)</option>
+                <option value="bank" ${s.loanType === "bank" ? "selected" : ""}>Bank Loan (5% cash)</option>
+              </select>
+            </label>
+            <label class="field">Tenure (yrs)<input id="btoTenure" type="number" min="5" max="30" value="${s.tenure}" /></label>
+            <label class="field">EHG / Grants (S$)<input id="btoGrant" type="number" step="5000" value="${s.grant || 0}" /></label>
+            <label class="field">Bank Rate (%)<input id="btoBankRate" type="number" step="0.1" value="${s.bankRate}" ${s.loanType === "hdb" ? "disabled" : ""} /></label>
+          </div>
+          <div class="grid-2" style="gap:10px;padding-top:8px;border-top:1px solid var(--border);font-size:13px;">
+            <div><div class="kpi-label">25% Downpayment</div><strong>${fmt(dp)}</strong>${minCash ? `<div class="kpi-label">Min cash ${fmt(minCash)}</div>` : ""}</div>
+            <div><div class="kpi-label">BSD + Est. Fees</div><strong>${fmt(bsd + 2500)}</strong></div>
+            <div><div class="kpi-label">Total Upfront</div><strong>${fmt(totalUpfront)}</strong></div>
+            <div><div class="kpi-label">Est. Mortgage</div><strong>${fmt(mortgage)}/mo</strong></div>
+          </div>
+          <div class="notice ${diff >= 0 ? "notice-ok" : ""}">
+            <strong class="${diff >= 0 ? "text-success" : "text-warning"}">${diff >= 0 ? `Ready: ${fmt(diff)} surplus` : `Shortfall: ${fmt(-diff)}`}</strong>
+            <div class="muted" style="margin-top:2px;">CPF OA (${fmt(state.cpf.oa)}) + Cash/T-Bills (${fmt(cashEquiv)})</div>
+          </div>
+        </section>
+
+        <section class="card stack" style="gap:12px;">
+          <h2>Financial Goals</h2>
+          ${state.goals.map((g, i) => {
+            const pct = Math.min(100, g.target > 0 ? (g.current / g.target) * 100 : 0);
+            return `
+              <div style="display:flex;flex-direction:column;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--border);">
+                <div style="display:flex;justify-content:space-between;font-size:13px;"><strong>${g.name}</strong><span class="mono">${pct.toFixed(0)}%</span></div>
+                <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:var(--c${(i % 5) + 1});"></div></div>
+                <div class="grid-2" style="gap:8px;">
+                  <input class="goal-edit mono" data-i="${i}" data-f="current" type="number" step="500" value="${g.current}" />
+                  <input class="goal-edit mono" data-i="${i}" data-f="target" type="number" step="500" value="${g.target}" />
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </section>
+      </div>
+    `;
+  }
+
+  function viewTax() {
+    const base = calcTax({ srs_contribution: 0, rstu_self: 0, rstu_family: 0 });
+    const cur = calcTax();
+    const saved = Math.max(0, base.tax - cur.tax);
+    return `
+      <div class="notice"><strong>31 Dec 2026 Cutoff:</strong> Complete SRS &amp; CPF RSTU/MA top-ups today to qualify for YA 2027 tax relief (overall cap S$80,000).</div>
+      <div class="grid-2">
+        <section class="card stack" style="gap:12px;">
+          <h2>YA 2027 Tax Optimizer</h2>
+          <label class="field">
+            <span style="display:flex;justify-content:space-between;"><span>SRS Contribution (cap ${fmt(cur.srsCap)})</span><strong class="mono">${fmt(cur.srs)}</strong></span>
+            <input id="taxSrs" type="range" min="0" max="${cur.srsCap}" step="100" value="${cur.srs}" />
+          </label>
+          <label class="field">
+            <span style="display:flex;justify-content:space-between;"><span>RSTU / MA Self (cap S$8,000)</span><strong class="mono">${fmt(cur.rstuSelf)}</strong></span>
+            <input id="taxRstuSelf" type="range" min="0" max="8000" step="100" value="${cur.rstuSelf}" />
+          </label>
+          <label class="field">
+            <span style="display:flex;justify-content:space-between;"><span>RSTU Loved Ones (cap S$8,000)</span><strong class="mono">${fmt(cur.rstuFam)}</strong></span>
+            <input id="taxRstuFam" type="range" min="0" max="8000" step="100" value="${cur.rstuFam}" />
+          </label>
+          <div class="grid-2" style="gap:10px;">
+            <label class="field">Other Reliefs (NSman/Parent)<input id="taxOther" type="number" step="500" value="${state.tax.other_reliefs || 0}" /></label>
+            <label class="field">IPC Donations (250%)<input id="taxDon" type="number" step="100" value="${state.tax.donations_250_pct || 0}" /></label>
+          </div>
+          <div class="grid-3" style="gap:8px;padding-top:8px;border-top:1px solid var(--border);">
+            <div><div class="kpi-label">Tax Payable</div><strong>${fmt(cur.tax)}</strong></div>
+            <div><div class="kpi-label">Tax Saved</div><strong class="text-success">${fmt(saved)}</strong></div>
+            <div><div class="kpi-label">Effective Rate</div><strong>${cur.effRate.toFixed(2)}%</strong></div>
+          </div>
+        </section>
+
+        <section class="card">
+          <h2>Chargeable Income Breakdown</h2>
+          <div class="table-wrap">
+            <table>
+              <tbody>
+                <tr><td>Gross Annual Income</td><td class="num mono">${fmt(cur.gross)}</td></tr>
+                <tr><td>IPC Donation Deduction (2.5×)</td><td class="num mono">-${fmt(cur.donDed)}</td></tr>
+                <tr><td>Employee CPF + Earned Income</td><td class="num mono">-${fmt(cur.cpfRelief + cur.earned)}</td></tr>
+                <tr><td>SRS + RSTU + Other Reliefs</td><td class="num mono">-${fmt(cur.srs + cur.rstuSelf + cur.rstuFam + (state.tax.other_reliefs || 0))}</td></tr>
+                <tr><th>Chargeable Income</th><th class="num mono">${fmt(cur.ci)}</th></tr>
+              </tbody>
+            </table>
+          </div>
+          <div class="table-wrap" style="margin-top:12px;">
+            <table>
+              <thead><tr><th>Band</th><th class="num">Rate</th><th class="num">Tax</th></tr></thead>
+              <tbody>
+                ${cur.rows.map(r => `<tr><td>${r.band}</td><td class="num mono">${r.rate}</td><td class="num mono">${fmt(r.tax, 2)}</td></tr>`).join("")}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    `;
+  }
+
+  function viewSync() {
+    return `
+      <div class="grid-2">
+        <section class="card stack" style="gap:12px;">
+          <h2>1. Google Sheets Export &amp; Live Sync</h2>
+          <p class="muted" style="font-size:12px;margin:0;">
+            Export CSV files directly for Google Sheets (<em>File → Import</em>), or connect the free <strong>Apps Script Web App</strong> (<code>google-apps-script/Code.gs</code>) for two-way live sync.
+          </p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button id="btnExportTxCsv" class="btn btn-primary btn-sm">Export Transactions CSV</button>
+            <button id="btnExportFullCsv" class="btn btn-sm">Export Full Sheet CSV</button>
+          </div>
+          <div style="border-top:1px solid var(--border);padding-top:12px;" class="stack">
+            <label class="field">Google Apps Script Web App URL
+              <input id="cfgGsheetUrl" type="url" placeholder="https://script.google.com/macros/s/.../exec" value="${cfg.gsheetUrl}" />
+            </label>
+            <label class="field">Optional Shared Secret (matches Code.gs)
+              <input id="cfgGsheetSecret" type="password" placeholder="Optional secret token" value="${cfg.gsheetSecret}" />
+            </label>
+            <label style="display:flex;align-items:center;gap:8px;font-size:12px;">
+              <input id="cfgGsheetAuto" type="checkbox" ${cfg.gsheetAutoPush ? "checked" : ""} />
+              Auto-append every new expense to Google Sheet
+            </label>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button id="btnPushSheet" class="btn btn-primary btn-sm">Push All → Sheet</button>
+              <button id="btnPullSheet" class="btn btn-sm">Pull Sheet → App</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="card stack" style="gap:12px;">
+          <h2>2. Supabase Cloud Sync (Mobile ↔ Web)</h2>
+          <p class="muted" style="font-size:12px;margin:0;">
+            Use a free Supabase project (table defined in <code>supabase/schema.sql</code>) for instant cross-device sync between your phone PWA and desktop browser.
+          </p>
+          <label class="field">Supabase Project URL
+            <input id="cfgSbUrl" type="url" placeholder="https://xyzcompany.supabase.co" value="${cfg.supabaseUrl}" />
+          </label>
+          <label class="field">Supabase Anon Public Key
+            <input id="cfgSbKey" type="password" placeholder="eyJhbGciOi..." value="${cfg.supabaseAnonKey}" />
+          </label>
+          <label class="field">Profile Sync ID (same on phone &amp; desktop)
+            <input id="cfgSbId" type="text" value="${cfg.supabaseProfileId}" />
+          </label>
+          <label style="display:flex;align-items:center;gap:8px;font-size:12px;">
+            <input id="cfgSbAuto" type="checkbox" ${cfg.supabaseAutoSync ? "checked" : ""} />
+            Auto-sync to Supabase on every change
+          </label>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;">
+            <button id="btnPushSb" class="btn btn-primary btn-sm">Push → Cloud</button>
+            <button id="btnPullSb" class="btn btn-sm">Pull Cloud → App</button>
+          </div>
+        </section>
+      </div>
+
+      <section class="card">
+        <h2>3. Local Backup &amp; Reset</h2>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <button id="btnExportJson" class="btn btn-sm">Export JSON Backup</button>
+          <label class="btn btn-sm" style="cursor:pointer;">
+            Import JSON
+            <input id="inputImportJson" type="file" accept="application/json" style="display:none;" />
+          </label>
+          <button id="btnResetData" class="btn btn-sm btn-danger">Reset Sample Data</button>
+          <span class="muted" style="font-size:12px;margin-left:auto;">${cfg.lastSyncedAt ? `Last synced: ${cfg.lastSyncedAt}` : "Not yet synced to cloud"}</span>
+        </div>
+      </section>
+    `;
+  }
+
+  // ---------- Render & Events ----------
+  function switchTab(tab) {
+    activeTab = tab;
+    render();
+  }
+
+  function render() {
+    document.querySelectorAll(".tab-btn, .bnav-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.tab === activeTab);
+    });
+    const app = document.getElementById("app");
+    if (activeTab === "add") app.innerHTML = viewAdd();
+    else if (activeTab === "overview") app.innerHTML = viewOverview();
+    else if (activeTab === "cpf") app.innerHTML = viewCpf();
+    else if (activeTab === "bto") app.innerHTML = viewBto();
+    else if (activeTab === "tax") app.innerHTML = viewTax();
+    else if (activeTab === "sync") app.innerHTML = viewSync();
+    bindEvents();
+    updateSyncPill();
+  }
+
+  function bindEvents() {
+    // Quick Add
+    document.querySelectorAll(".qa-preset").forEach(b => b.addEventListener("click", () => {
+      const inp = document.getElementById("qaAmount");
+      inp.value = ((parseFloat(inp.value) || 0) + parseFloat(b.dataset.val)).toFixed(2);
+    }));
+    document.querySelectorAll(".qa-cat").forEach(b => b.addEventListener("click", () => {
+      selectedCat = b.dataset.cat;
+      document.querySelectorAll(".qa-cat").forEach(x => x.classList.toggle("active", x === b));
+    }));
+    document.querySelectorAll(".qa-method").forEach(b => b.addEventListener("click", () => {
+      selectedMethod = b.dataset.method;
+      document.querySelectorAll(".qa-method").forEach(x => x.classList.toggle("active", x === b));
+    }));
+    const qaForm = document.getElementById("quickAddForm");
+    if (qaForm) {
+      qaForm.addEventListener("submit", e => {
+        e.preventDefault();
+        const amount = parseFloat(document.getElementById("qaAmount").value);
+        if (!amount || amount <= 0) return;
+        const tx = {
+          id: "tx-" + Date.now(),
+          date: document.getElementById("qaDate").value || todayISO(),
+          type: "expense",
+          category: selectedCat,
+          amount: Math.round(amount * 100) / 100,
+          method: selectedMethod,
+          note: document.getElementById("qaNote").value.trim()
+        };
+        state.transactions.push(tx);
+        saveState(true);
+        appendTxToGoogleSheet(tx);
+        toast(`Saved ${fmt(tx.amount, 2)} → ${tx.category}`);
+        render();
+      });
+    }
+    document.querySelectorAll(".qa-del").forEach(b => b.addEventListener("click", () => {
+      state.transactions = state.transactions.filter(t => String(t.id) !== String(b.dataset.id));
+      saveState(true);
+      render();
+    }));
+    document.getElementById("btnQuickCsv")?.addEventListener("click", exportTransactionsCsv);
+
+    // Overview asset edits
+    document.querySelectorAll(".asset-edit").forEach(el => el.addEventListener("change", () => {
+      state.assets[Number(el.dataset.i)].value = Math.max(0, parseFloat(el.value) || 0);
+      saveState(true);
+      render();
+    }));
+
+    // CPF edits
+    const bindNum = (id, fn, evt = "change") => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener(evt, () => { fn(parseFloat(el.value) || 0); saveState(true); render(); });
+    };
+    bindNum("cpfAge", v => state.profile.age = Math.max(18, Math.min(75, Math.round(v))));
+    bindNum("cpfSal", v => state.profile.monthly_salary_gross = Math.max(0, v));
+    bindNum("cpfBonus", v => state.profile.annual_bonus_months = Math.max(0, v));
+    bindNum("cpfOa", v => state.cpf.oa = Math.max(0, v));
+    bindNum("cpfSa", v => state.cpf.sa = Math.max(0, v));
+    bindNum("cpfMa", v => state.cpf.ma = Math.max(0, v));
+
+    // BTO
+    bindNum("btoPrice", v => state.btoSim.price = v, "input");
+    document.getElementById("btoLoanType")?.addEventListener("change", e => { state.btoSim.loanType = e.target.value; saveState(true); render(); });
+    bindNum("btoTenure", v => state.btoSim.tenure = Math.max(5, Math.min(30, Math.round(v))));
+    bindNum("btoGrant", v => state.btoSim.grant = Math.max(0, v));
+    bindNum("btoBankRate", v => state.btoSim.bankRate = Math.max(1, Math.min(6, v)));
+
+    document.querySelectorAll(".goal-edit").forEach(el => el.addEventListener("change", () => {
+      state.goals[Number(el.dataset.i)][el.dataset.f] = Math.max(0, parseFloat(el.value) || 0);
+      saveState(true);
+      render();
+    }));
+
+    // Tax
+    bindNum("taxSrs", v => state.tax.srs_contribution = v, "input");
+    bindNum("taxRstuSelf", v => state.tax.rstu_self = v, "input");
+    bindNum("taxRstuFam", v => state.tax.rstu_family = v, "input");
+    bindNum("taxOther", v => state.tax.other_reliefs = Math.max(0, v));
+    bindNum("taxDon", v => state.tax.donations_250_pct = Math.max(0, v));
+
+    // Sync & Sheets
+    document.getElementById("btnExportTxCsv")?.addEventListener("click", exportTransactionsCsv);
+    document.getElementById("btnExportFullCsv")?.addEventListener("click", exportFullSummaryCsv);
+
+    const bindCfg = (id, key, isCheck = false) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.addEventListener("change", () => {
+        cfg[key] = isCheck ? el.checked : el.value.trim();
+        saveCfg();
+      });
+    };
+    bindCfg("cfgGsheetUrl", "gsheetUrl");
+    bindCfg("cfgGsheetSecret", "gsheetSecret");
+    bindCfg("cfgGsheetAuto", "gsheetAutoPush", true);
+    bindCfg("cfgSbUrl", "supabaseUrl");
+    bindCfg("cfgSbKey", "supabaseAnonKey");
+    bindCfg("cfgSbId", "supabaseProfileId");
+    bindCfg("cfgSbAuto", "supabaseAutoSync", true);
+
+    document.getElementById("btnPushSheet")?.addEventListener("click", () => pushGoogleSheet(false));
+    document.getElementById("btnPullSheet")?.addEventListener("click", pullGoogleSheet);
+    document.getElementById("btnPushSb")?.addEventListener("click", () => pushSupabase(false));
+    document.getElementById("btnPullSb")?.addEventListener("click", pullSupabase);
+
+    document.getElementById("btnExportJson")?.addEventListener("click", () => {
+      downloadFile("sg-finance-backup.json", JSON.stringify(state, null, 2), "application/json");
+    });
+    document.getElementById("inputImportJson")?.addEventListener("change", e => {
+      const f = e.target.files[0];
+      if (!f) return;
+      const r = new FileReader();
+      r.onload = () => {
+        try {
+          state = { ...structuredClone(DEFAULT_STATE), ...JSON.parse(r.result) };
+          saveState(true);
+          render();
+          toast("Imported JSON backup!");
+        } catch { toast("Invalid JSON file."); }
+      };
+      r.readAsText(f);
+    });
+    document.getElementById("btnResetData")?.addEventListener("click", () => {
+      state = structuredClone(DEFAULT_STATE);
+      saveState(true);
+      render();
+      toast("Reset to sample profile.");
+    });
+  }
+
+  // Shell events
+  document.querySelectorAll(".tab-btn, .bnav-btn").forEach(b => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+  document.getElementById("btnSyncPill")?.addEventListener("click", () => switchTab("sync"));
+  document.getElementById("btnTheme")?.addEventListener("click", () => {
+    const cur = document.documentElement.getAttribute("data-theme");
+    const next = cur === "dark" ? "light" : "dark";
+    document.documentElement.setAttribute("data-theme", next);
+    localStorage.setItem(THEME_KEY, next);
+  });
+
+  const savedTheme = localStorage.getItem(THEME_KEY);
+  if (savedTheme) document.documentElement.setAttribute("data-theme", savedTheme);
+
+  // Register Service Worker
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    });
+  }
+
+  render();
+})();

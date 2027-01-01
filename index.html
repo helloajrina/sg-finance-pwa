@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="SG Finance" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <title>SG Finance Tracker</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <h1>SG Finance</h1>
+        <div class="brand-meta">Daily Expense · CPF 2026 · BTO · YA 2027 Tax</div>
+      </div>
+      <div class="top-actions">
+        <button id="btnSyncPill" class="sync-pill" title="Open Sync & Export Settings">
+          <span id="syncDot" class="sync-dot"></span>
+          <span id="syncLabel">Local</span>
+        </button>
+        <button id="btnTheme" class="btn btn-sm" title="Toggle theme" aria-label="Toggle theme">◐</button>
+      </div>
+    </header>
+
+    <nav id="desktopNav" class="desktop-nav" role="tablist">
+      <button class="tab-btn" data-tab="add">+ Quick Add</button>
+      <button class="tab-btn" data-tab="overview">Overview</button>
+      <button class="tab-btn" data-tab="cpf">CPF Tracker</button>
+      <button class="tab-btn" data-tab="bto">Goals &amp; BTO</button>
+      <button class="tab-btn" data-tab="tax">Tax Planner</button>
+      <button class="tab-btn" data-tab="sync">Sync &amp; Sheets</button>
+    </nav>
+
+    <main id="app" class="stack"></main>
+  </div>
+
+  <nav id="bottomNav" class="bottom-nav" aria-label="Mobile navigation">
+    <button class="bnav-btn" data-tab="add"><span class="ico">＋</span><span>Add</span></button>
+    <button class="bnav-btn" data-tab="overview"><span class="ico">◩</span><span>Home</span></button>
+    <button class="bnav-btn" data-tab="cpf"><span class="ico">◈</span><span>CPF</span></button>
+    <button class="bnav-btn" data-tab="bto"><span class="ico">⌂</span><span>BTO</span></button>
+    <button class="bnav-btn" data-tab="sync"><span class="ico">⇅</span><span>Sync</span></button>
+  </nav>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
