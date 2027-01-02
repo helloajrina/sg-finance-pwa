@@ -58,6 +58,7 @@
       { id: "tx-3", date: "2026-12-30", type: "expense", category: "Telco & Bills", amount: 18.00, method: "Card", note: "SIM-only mobile plan" },
       { id: "tx-4", date: "2026-12-30", type: "expense", category: "Food & Hawker", amount: 32.00, method: "Card", note: "Dinner with friends" }
     ],
+    recurring: [],
     btoSim: { price: 480000, loanType: "hdb", tenure: 25, bankRate: 2.9, grant: 0 }
   };
 
@@ -97,14 +98,100 @@
   let state = loadJSON(STORAGE_KEY, DEFAULT_STATE);
   let cfg = loadJSON(CFG_KEY, DEFAULT_CFG);
   let activeTab = window.innerWidth < 768 ? "add" : "overview";
+  const INCOME_CATS = ["Salary", "Bonus / AWS", "Dividends", "Side Income", "Cashback / Rebate", "Refund", "Other Income"];
+  let selectedTxType = "expense"; // "expense" | "income" | "transfer"
   let selectedCat = state.monthly_budget[0]?.category || "Food & Hawker";
+  let selectedIncomeCat = "Salary";
   let selectedMethod = "PayNow";
+  let selectedFromAcct = state.assets[0]?.name || "Bank";
+  let selectedToAcct = state.assets[3]?.name || state.assets[1]?.name || "Savings";
   let showNewCatForm = false;
+  let isRecurring = false;
+  let recFreq = "monthly";
+  let adjustBalances = true;
   let syncStatus = { kind: "idle", label: "Local" };
+
+  if (!Array.isArray(state.recurring)) state.recurring = [];
 
   const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, ch => ({
     "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[ch]));
+
+  function getAccountOptions() {
+    const names = state.assets.map(a => a.name);
+    const extras = ["CPF OA", "CPF SA", "CPF MA", "Cash Wallet", "Credit Card"];
+    extras.forEach(e => { if (!names.includes(e)) names.push(e); });
+    return names;
+  }
+
+  function applyTransferBalances(fromName, toName, amount) {
+    const amt = Number(amount) || 0;
+    if (amt <= 0 || fromName === toName) return;
+    const dec = (name) => {
+      const a = state.assets.find(x => x.name === name);
+      if (a) { a.value = Math.max(0, Math.round((a.value - amt) * 100) / 100); return; }
+      if (name === "CPF OA") state.cpf.oa = Math.max(0, Math.round((state.cpf.oa - amt) * 100) / 100);
+      if (name === "CPF SA") state.cpf.sa = Math.max(0, Math.round((state.cpf.sa - amt) * 100) / 100);
+      if (name === "CPF MA") state.cpf.ma = Math.max(0, Math.round((state.cpf.ma - amt) * 100) / 100);
+    };
+    const inc = (name) => {
+      const a = state.assets.find(x => x.name === name);
+      if (a) { a.value = Math.round((a.value + amt) * 100) / 100; return; }
+      if (name === "CPF OA") state.cpf.oa = Math.round((state.cpf.oa + amt) * 100) / 100;
+      if (name === "CPF SA") state.cpf.sa = Math.round((state.cpf.sa + amt) * 100) / 100;
+      if (name === "CPF MA") state.cpf.ma = Math.round((state.cpf.ma + amt) * 100) / 100;
+    };
+    dec(fromName);
+    inc(toName);
+  }
+
+  function advanceDate(dateStr, freq) {
+    const d = new Date((dateStr || todayISO()) + "T00:00:00");
+    if (isNaN(d.getTime())) return todayISO();
+    if (freq === "weekly") d.setDate(d.getDate() + 7);
+    else if (freq === "biweekly") d.setDate(d.getDate() + 14);
+    else if (freq === "yearly") d.setFullYear(d.getFullYear() + 1);
+    else d.setMonth(d.getMonth() + 1);
+    return d.toISOString().slice(0, 10);
+  }
+
+  function postRecurringRule(rule, useDate) {
+    const tx = {
+      id: "tx-" + Date.now() + "-" + Math.floor(Math.random() * 1000),
+      date: useDate || rule.next_date || todayISO(),
+      type: rule.type,
+      category: rule.category,
+      amount: Math.round(Number(rule.amount) * 100) / 100,
+      method: rule.method || "PayNow",
+      from_account: rule.from_account || "",
+      to_account: rule.to_account || "",
+      note: (rule.note ? rule.note + " " : "") + "(Recurring)"
+    };
+    state.transactions.push(tx);
+    if (tx.type === "transfer" && rule.adjust_balances) {
+      applyTransferBalances(tx.from_account, tx.to_account, tx.amount);
+    }
+    rule.next_date = advanceDate(tx.date, rule.frequency);
+    appendTxToGoogleSheet(tx);
+    return tx;
+  }
+
+  function runDueRecurringRules() {
+    if (!Array.isArray(state.recurring) || !state.recurring.length) return 0;
+    const today = todayISO();
+    let posted = 0;
+    for (const rule of state.recurring) {
+      if (!rule.active) continue;
+      let guard = 0;
+      while (rule.next_date && rule.next_date <= today && guard < 12) {
+        postRecurringRule(rule, rule.next_date);
+        posted++;
+        guard++;
+      }
+    }
+    if (posted > 0) saveState(true);
+    return posted;
+  }
 
   function addCategory(rawName, rawBudget) {
     const name = String(rawName || "").trim();
@@ -479,15 +566,35 @@
   // ---------- Views ----------
   function viewAdd() {
     const today = todayISO();
+    const ym = monthISO();
     const todayTotal = state.transactions.filter(t => t.date === today && (t.type || "expense") === "expense").reduce((s, t) => s + Number(t.amount), 0);
-    const monthMap = getMonthSpendByCat();
-    const monthTotal = Object.values(monthMap).reduce((s, v) => s + v, 0);
-    const presets = [4.5, 6.5, 10, 18, 30];
+    const monthExp = state.transactions.filter(t => t.date?.startsWith(ym) && (t.type || "expense") === "expense").reduce((s, t) => s + Number(t.amount), 0);
+    const monthInc = state.transactions.filter(t => t.date?.startsWith(ym) && t.type === "income").reduce((s, t) => s + Number(t.amount), 0);
+    const presets = selectedTxType === "expense" ? [4.5, 6.5, 10, 18, 30] : [500, 1000, 1500, 3000];
+    const accts = getAccountOptions();
+    if (!accts.includes(selectedFromAcct)) selectedFromAcct = accts[0];
+    if (!accts.includes(selectedToAcct)) selectedToAcct = accts[1] || accts[0];
+
+    const typeTitle = selectedTxType === "income" ? "Quick Income Entry" : (selectedTxType === "transfer" ? "Quick Transfer Entry" : "Quick Expense Entry");
+    const submitLabel = isRecurring
+      ? `Save & Schedule ${selectedTxType.charAt(0).toUpperCase() + selectedTxType.slice(1)}`
+      : `Save ${selectedTxType.charAt(0).toUpperCase() + selectedTxType.slice(1)}`;
 
     return `
       <div class="grid-2">
         <section class="card">
-          <h2>Quick Expense Entry</h2>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;">
+            <h2 style="margin:0;">${typeTitle}</h2>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:12px;background:var(--bg);padding:4px;border-radius:10px;border:1px solid var(--border);">
+            ${[
+              ["expense", "Expense"],
+              ["income", "Income"],
+              ["transfer", "Transfer"]
+            ].map(([val, lbl]) => `
+              <button type="button" class="btn btn-sm qa-type ${selectedTxType === val ? "btn-primary" : ""}" data-type="${val}" style="border:none;">${lbl}</button>
+            `).join("")}
+          </div>
           <form id="quickAddForm" class="stack" style="gap:12px;">
             <div class="amount-hero">
               <span>S$</span>
@@ -496,64 +603,168 @@
             <div class="chips">
               ${presets.map(p => `<button type="button" class="chip qa-preset" data-val="${p}">+${fmt(p, p % 1 ? 2 : 0)}</button>`).join("")}
             </div>
-            <div>
-              <div class="kpi-label" style="margin-bottom:6px;">Category</div>
-              <div class="chips">
-                ${state.monthly_budget.map(b => `<button type="button" class="chip qa-cat ${b.category === selectedCat ? "active" : ""}" data-cat="${escHtml(b.category)}">${escHtml(b.category)}</button>`).join("")}
-                <button type="button" class="chip" id="btnToggleNewCat" style="border-style:dashed;">${showNewCatForm ? "Cancel" : "+ Category"}</button>
+
+            ${selectedTxType === "expense" ? `
+              <div>
+                <div class="kpi-label" style="margin-bottom:6px;">Category</div>
+                <div class="chips">
+                  ${state.monthly_budget.map(b => `<button type="button" class="chip qa-cat ${b.category === selectedCat ? "active" : ""}" data-cat="${escHtml(b.category)}">${escHtml(b.category)}</button>`).join("")}
+                  <button type="button" class="chip" id="btnToggleNewCat" style="border-style:dashed;">${showNewCatForm ? "Cancel" : "+ Category"}</button>
+                </div>
+                ${showNewCatForm ? `
+                  <div style="display:grid;grid-template-columns:1fr 110px auto;gap:6px;margin-top:8px;">
+                    <input id="qaNewCatName" type="text" placeholder="e.g. Pets, Gym, Coffee" />
+                    <input id="qaNewCatBudget" type="number" min="0" step="10" placeholder="Budget S$" />
+                    <button type="button" id="btnSaveNewCat" class="btn btn-primary btn-sm">Add</button>
+                  </div>
+                ` : ""}
               </div>
-              ${showNewCatForm ? `
-                <div style="display:grid;grid-template-columns:1fr 110px auto;gap:6px;margin-top:8px;">
-                  <input id="qaNewCatName" type="text" placeholder="e.g. Pets, Gym, Coffee" />
-                  <input id="qaNewCatBudget" type="number" min="0" step="10" placeholder="Budget S$" />
-                  <button type="button" id="btnSaveNewCat" class="btn btn-primary btn-sm">Add</button>
+              <div>
+                <div class="kpi-label" style="margin-bottom:6px;">Payment Method</div>
+                <div class="chips">
+                  ${["PayNow", "Card", "Cash", "CPF"].map(m => `<button type="button" class="chip qa-method ${m === selectedMethod ? "active" : ""}" data-method="${m}">${m}</button>`).join("")}
+                </div>
+              </div>
+            ` : ""}
+
+            ${selectedTxType === "income" ? `
+              <div>
+                <div class="kpi-label" style="margin-bottom:6px;">Income Source</div>
+                <div class="chips">
+                  ${INCOME_CATS.map(c => `<button type="button" class="chip qa-inc-cat ${c === selectedIncomeCat ? "active" : ""}" data-cat="${escHtml(c)}">${escHtml(c)}</button>`).join("")}
+                </div>
+              </div>
+              <div>
+                <div class="kpi-label" style="margin-bottom:6px;">Received Into</div>
+                <div class="chips">
+                  ${["Bank", "PayNow", "Cash", "CPF"].map(m => `<button type="button" class="chip qa-method ${m === selectedMethod ? "active" : ""}" data-method="${m}">${m}</button>`).join("")}
+                </div>
+              </div>
+            ` : ""}
+
+            ${selectedTxType === "transfer" ? `
+              <div class="grid-2" style="gap:10px;">
+                <label class="field">From Account
+                  <select id="qaFromAcct">
+                    ${accts.map(a => `<option value="${escHtml(a)}" ${a === selectedFromAcct ? "selected" : ""}>${escHtml(a)}</option>`).join("")}
+                  </select>
+                </label>
+                <label class="field">To Account
+                  <select id="qaToAcct">
+                    ${accts.map(a => `<option value="${escHtml(a)}" ${a === selectedToAcct ? "selected" : ""}>${escHtml(a)}</option>`).join("")}
+                  </select>
+                </label>
+              </div>
+              <label style="display:flex;align-items:center;gap:8px;font-size:12px;">
+                <input id="qaAdjustBal" type="checkbox" ${adjustBalances ? "checked" : ""} />
+                Auto-update matching asset / CPF balances
+              </label>
+            ` : ""}
+
+            <div class="grid-2" style="gap:10px;">
+              <label class="field">Date<input id="qaDate" type="date" value="${today}" required /></label>
+              <label class="field">Note<input id="qaNote" type="text" placeholder="${selectedTxType === "income" ? "e.g. Monthly salary" : selectedTxType === "transfer" ? "e.g. Monthly ETF DCA" : "e.g. Kopi & kaya toast"}" /></label>
+            </div>
+
+            <div style="padding:10px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--border);" class="stack">
+              <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;cursor:pointer;">
+                <input id="qaRecurring" type="checkbox" ${isRecurring ? "checked" : ""} />
+                Make recurring
+              </label>
+              ${isRecurring ? `
+                <div class="grid-2" style="gap:8px;">
+                  <label class="field">Frequency
+                    <select id="qaRecFreq">
+                      <option value="weekly" ${recFreq === "weekly" ? "selected" : ""}>Weekly</option>
+                      <option value="biweekly" ${recFreq === "biweekly" ? "selected" : ""}>Bi-weekly</option>
+                      <option value="monthly" ${recFreq === "monthly" ? "selected" : ""}>Monthly</option>
+                      <option value="yearly" ${recFreq === "yearly" ? "selected" : ""}>Yearly</option>
+                    </select>
+                  </label>
+                  <div class="kpi-label" style="align-self:end;padding-bottom:8px;">
+                    Posts now &amp; auto-repeats from next cycle.
+                  </div>
                 </div>
               ` : ""}
             </div>
-            <div>
-              <div class="kpi-label" style="margin-bottom:6px;">Payment Method</div>
-              <div class="chips">
-                ${["PayNow", "Card", "Cash", "CPF"].map(m => `<button type="button" class="chip qa-method ${m === selectedMethod ? "active" : ""}" data-method="${m}">${m}</button>`).join("")}
-              </div>
-            </div>
-            <div class="grid-2" style="gap:10px;">
-              <label class="field">Date<input id="qaDate" type="date" value="${today}" required /></label>
-              <label class="field">Note<input id="qaNote" type="text" placeholder="e.g. Kopi & kaya toast" /></label>
-            </div>
-            <button type="submit" class="btn btn-primary btn-block">Save Expense</button>
+
+            <button type="submit" class="btn btn-primary btn-block">${submitLabel}</button>
           </form>
         </section>
 
-        <section class="card stack" style="gap:12px;">
-          <div class="grid-2" style="gap:10px;">
-            <div style="background:var(--bg);padding:12px;border-radius:10px;border:1px solid var(--border);">
-              <div class="kpi-label">Spent Today</div>
-              <div class="kpi-val">${fmt(todayTotal, 2)}</div>
-            </div>
-            <div style="background:var(--bg);padding:12px;border-radius:10px;border:1px solid var(--border);">
-              <div class="kpi-label">This Month (${monthISO()})</div>
-              <div class="kpi-val">${fmt(monthTotal, 2)}</div>
-            </div>
-          </div>
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <h2 style="margin:0;">Recent Transactions</h2>
-            <button class="btn btn-sm" id="btnQuickCsv">Export CSV</button>
-          </div>
-          <div>
-            ${state.transactions.slice(-8).reverse().map(tx => `
-              <div class="row">
-                <div style="min-width:0;">
-                  <div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${tx.note || tx.category}</div>
-                  <div class="kpi-label">${tx.date} · ${tx.category} · ${tx.method || "PayNow"}</div>
-                </div>
-                <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-                  <span class="mono" style="font-weight:600;">-${fmt(tx.amount, 2)}</span>
-                  <button class="btn btn-sm btn-danger qa-del" data-id="${tx.id}" title="Delete">×</button>
-                </div>
+        <div class="stack">
+          <section class="card stack" style="gap:12px;">
+            <div class="grid-3" style="gap:8px;">
+              <div style="background:var(--bg);padding:10px;border-radius:10px;border:1px solid var(--border);">
+                <div class="kpi-label">Today</div>
+                <div class="kpi-val" style="font-size:16px;">${fmt(todayTotal, 2)}</div>
               </div>
-            `).join("") || `<div class="muted" style="font-size:12px;">No transactions yet.</div>`}
-          </div>
-        </section>
+              <div style="background:var(--bg);padding:10px;border-radius:10px;border:1px solid var(--border);">
+                <div class="kpi-label">Month Spend</div>
+                <div class="kpi-val" style="font-size:16px;">${fmt(monthExp, 2)}</div>
+              </div>
+              <div style="background:var(--bg);padding:10px;border-radius:10px;border:1px solid var(--border);">
+                <div class="kpi-label">Month Income</div>
+                <div class="kpi-val text-success" style="font-size:16px;">${fmt(monthInc, 2)}</div>
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <h2 style="margin:0;">Recent Transactions</h2>
+              <button class="btn btn-sm" id="btnQuickCsv">Export CSV</button>
+            </div>
+            <div>
+              ${state.transactions.slice(-8).reverse().map(tx => {
+                const tp = tx.type || "expense";
+                const prefix = tp === "income" ? "+" : (tp === "transfer" ? "⇄ " : "-");
+                const cls = tp === "income" ? "text-success" : (tp === "transfer" ? "muted" : "");
+                const subtitle = tp === "transfer"
+                  ? `${tx.date} · Transfer · ${escHtml(tx.from_account || "")} → ${escHtml(tx.to_account || "")}`
+                  : `${tx.date} · ${escHtml(tx.category)} · ${escHtml(tx.method || "PayNow")}`;
+                return `
+                  <div class="row">
+                    <div style="min-width:0;">
+                      <div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(tx.note || tx.category)}</div>
+                      <div class="kpi-label">${subtitle}</div>
+                    </div>
+                    <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+                      <span class="mono ${cls}" style="font-weight:600;">${prefix}${fmt(tx.amount, 2)}</span>
+                      <button class="btn btn-sm btn-danger qa-del" data-id="${escHtml(tx.id)}" title="Delete">×</button>
+                    </div>
+                  </div>
+                `;
+              }).join("") || `<div class="muted" style="font-size:12px;">No transactions yet.</div>`}
+            </div>
+          </section>
+
+          <section class="card stack" style="gap:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <h2 style="margin:0;">Recurring Rules (${state.recurring.length})</h2>
+              <span class="kpi-label">Auto-posts when due</span>
+            </div>
+            ${state.recurring.map((r, i) => {
+              const tp = r.type || "expense";
+              const prefix = tp === "income" ? "+" : (tp === "transfer" ? "⇄ " : "-");
+              const cls = tp === "income" ? "text-success" : "";
+              const label = tp === "transfer"
+                ? `${escHtml(r.from_account)} → ${escHtml(r.to_account)}`
+                : escHtml(r.note || r.category);
+              return `
+                <div class="row" style="opacity:${r.active ? 1 : 0.55};">
+                  <div style="min-width:0;">
+                    <div style="font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${label}</div>
+                    <div class="kpi-label">${tp.toUpperCase()} · ${escHtml(r.frequency)} · Next: ${escHtml(r.next_date)}</div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                    <span class="mono ${cls}" style="font-weight:600;font-size:12px;">${prefix}${fmt(r.amount, 0)}</span>
+                    <button class="btn btn-sm rec-post" data-i="${i}" title="Log now">▶</button>
+                    <button class="btn btn-sm rec-toggle" data-i="${i}" title="${r.active ? "Pause" : "Resume"}">${r.active ? "⏸" : "↺"}</button>
+                    <button class="btn btn-sm btn-danger rec-del" data-i="${i}" title="Delete">×</button>
+                  </div>
+                </div>
+              `;
+            }).join("") || `<div class="muted" style="font-size:12px;">No recurring rules yet. Toggle <strong>Make recurring</strong> above to add rent, salary, telco, or monthly ETF DCA.</div>`}
+          </section>
+        </div>
       </div>
     `;
   }
@@ -880,7 +1091,14 @@
   }
 
   function bindEvents() {
-    // Quick Add
+    // Quick Add type toggle
+    document.querySelectorAll(".qa-type").forEach(b => b.addEventListener("click", () => {
+      selectedTxType = b.dataset.type;
+      if (selectedTxType === "income" && selectedMethod === "Card") selectedMethod = "Bank";
+      if (selectedTxType === "expense" && selectedMethod === "Bank") selectedMethod = "PayNow";
+      render();
+    }));
+    // Quick Add presets & chips
     document.querySelectorAll(".qa-preset").forEach(b => b.addEventListener("click", () => {
       const inp = document.getElementById("qaAmount");
       inp.value = ((parseFloat(inp.value) || 0) + parseFloat(b.dataset.val)).toFixed(2);
@@ -889,35 +1107,109 @@
       selectedCat = b.dataset.cat;
       document.querySelectorAll(".qa-cat").forEach(x => x.classList.toggle("active", x === b));
     }));
+    document.querySelectorAll(".qa-inc-cat").forEach(b => b.addEventListener("click", () => {
+      selectedIncomeCat = b.dataset.cat;
+      document.querySelectorAll(".qa-inc-cat").forEach(x => x.classList.toggle("active", x === b));
+    }));
     document.querySelectorAll(".qa-method").forEach(b => b.addEventListener("click", () => {
       selectedMethod = b.dataset.method;
       document.querySelectorAll(".qa-method").forEach(x => x.classList.toggle("active", x === b));
     }));
+    document.getElementById("qaFromAcct")?.addEventListener("change", e => { selectedFromAcct = e.target.value; });
+    document.getElementById("qaToAcct")?.addEventListener("change", e => { selectedToAcct = e.target.value; });
+    document.getElementById("qaAdjustBal")?.addEventListener("change", e => { adjustBalances = e.target.checked; });
+    document.getElementById("qaRecurring")?.addEventListener("change", e => { isRecurring = e.target.checked; render(); });
+    document.getElementById("qaRecFreq")?.addEventListener("change", e => { recFreq = e.target.value; });
+
     const qaForm = document.getElementById("quickAddForm");
     if (qaForm) {
       qaForm.addEventListener("submit", e => {
         e.preventDefault();
         const amount = parseFloat(document.getElementById("qaAmount").value);
         if (!amount || amount <= 0) return;
+        const date = document.getElementById("qaDate").value || todayISO();
+        const note = document.getElementById("qaNote").value.trim();
+
+        if (selectedTxType === "transfer" && selectedFromAcct === selectedToAcct) {
+          toast("Choose two different accounts for a transfer.");
+          return;
+        }
+
+        const cat = selectedTxType === "income"
+          ? selectedIncomeCat
+          : (selectedTxType === "transfer" ? "Transfer" : selectedCat);
+
         const tx = {
           id: "tx-" + Date.now(),
-          date: document.getElementById("qaDate").value || todayISO(),
-          type: "expense",
-          category: selectedCat,
+          date,
+          type: selectedTxType,
+          category: cat,
           amount: Math.round(amount * 100) / 100,
-          method: selectedMethod,
-          note: document.getElementById("qaNote").value.trim()
+          method: selectedTxType === "transfer" ? "Transfer" : selectedMethod,
+          from_account: selectedTxType === "transfer" ? selectedFromAcct : "",
+          to_account: selectedTxType === "transfer" ? selectedToAcct : "",
+          note
         };
         state.transactions.push(tx);
+        if (selectedTxType === "transfer" && adjustBalances) {
+          applyTransferBalances(selectedFromAcct, selectedToAcct, tx.amount);
+        }
+
+        if (isRecurring) {
+          state.recurring.push({
+            id: "rec-" + Date.now(),
+            type: selectedTxType,
+            category: cat,
+            amount: tx.amount,
+            method: tx.method,
+            from_account: tx.from_account,
+            to_account: tx.to_account,
+            adjust_balances: selectedTxType === "transfer" ? adjustBalances : false,
+            note,
+            frequency: recFreq,
+            next_date: advanceDate(date, recFreq),
+            active: true
+          });
+          isRecurring = false;
+        }
+
         saveState(true);
         appendTxToGoogleSheet(tx);
-        toast(`Saved ${fmt(tx.amount, 2)} → ${tx.category}`);
+        const msg = selectedTxType === "transfer"
+          ? `Transferred ${fmt(tx.amount, 2)} (${selectedFromAcct} → ${selectedToAcct})`
+          : `Saved ${selectedTxType === "income" ? "+" : "-"}${fmt(tx.amount, 2)} → ${cat}`;
+        toast(msg);
         render();
       });
     }
     document.querySelectorAll(".qa-del").forEach(b => b.addEventListener("click", () => {
       state.transactions = state.transactions.filter(t => String(t.id) !== String(b.dataset.id));
       saveState(true);
+      render();
+    }));
+
+    // Recurring rule actions
+    document.querySelectorAll(".rec-post").forEach(b => b.addEventListener("click", () => {
+      const rule = state.recurring[Number(b.dataset.i)];
+      if (!rule) return;
+      postRecurringRule(rule, todayISO());
+      saveState(true);
+      toast(`Logged ${fmt(rule.amount, 2)} (${rule.note || rule.category})`);
+      render();
+    }));
+    document.querySelectorAll(".rec-toggle").forEach(b => b.addEventListener("click", () => {
+      const rule = state.recurring[Number(b.dataset.i)];
+      if (!rule) return;
+      rule.active = !rule.active;
+      saveState(true);
+      toast(rule.active ? "Recurring rule resumed." : "Recurring rule paused.");
+      render();
+    }));
+    document.querySelectorAll(".rec-del").forEach(b => b.addEventListener("click", () => {
+      const idx = Number(b.dataset.i);
+      const removed = state.recurring.splice(idx, 1)[0];
+      saveState(true);
+      toast(`Deleted recurring rule "${removed?.note || removed?.category || ""}"`);
       render();
     }));
     document.getElementById("btnToggleNewCat")?.addEventListener("click", () => {
@@ -1072,5 +1364,9 @@
     });
   }
 
+  const autoPostedCount = runDueRecurringRules();
   render();
+  if (autoPostedCount > 0) {
+    toast(`Auto-logged ${autoPostedCount} recurring entr${autoPostedCount === 1 ? "y" : "ies"}.`);
+  }
 })();
