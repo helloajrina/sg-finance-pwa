@@ -167,25 +167,54 @@
   ];
 
   const CARD_PRESETS = [
-    { name: "DBS Woman's World", bank: "DBS", reward_unit: "DBS Points", bonus_mpd: 4, base_mpd: 0.4, monthly_cap_sgd: 1000, fee_sgd: 27.25, min_block: 5000, ratios: { krisflyer: 2, asiamiles: 2, avios: 0, flyingblue: 0, eva: 0 }, note: "4 mpd online (cap S$1k/mo)" },
-    { name: "DBS Altitude", bank: "DBS", reward_unit: "DBS Points", bonus_mpd: 2.2, base_mpd: 1.3, monthly_cap_sgd: 0, fee_sgd: 27.25, min_block: 5000, ratios: { krisflyer: 2, asiamiles: 2, avios: 0, flyingblue: 0, eva: 0 }, note: "1.3 mpd local / 2.2 mpd FCY" },
-    { name: "UOB Lady's Card", bank: "UOB", reward_unit: "UNI$", bonus_mpd: 4, base_mpd: 0.4, monthly_cap_sgd: 1000, fee_sgd: 27, min_block: 5000, ratios: { krisflyer: 2, asiamiles: 2, avios: 0, flyingblue: 0, eva: 0 }, note: "4 mpd chosen category (cap S$1k/mo)" },
-    { name: "UOB PRVI Miles", bank: "UOB", reward_unit: "UNI$", bonus_mpd: 2.4, base_mpd: 1.4, monthly_cap_sgd: 0, fee_sgd: 27, min_block: 5000, ratios: { krisflyer: 2, asiamiles: 2, avios: 0, flyingblue: 0, eva: 0 }, note: "1.4 mpd local / 2.4 mpd FCY" },
-    { name: "Citi Rewards", bank: "Citi", reward_unit: "ThankYou Pts", bonus_mpd: 4, base_mpd: 0.4, monthly_cap_sgd: 1000, fee_sgd: 27.25, min_block: 25000, ratios: { krisflyer: 0.4, asiamiles: 0.4, avios: 0.4, flyingblue: 0.4, eva: 0.4 }, note: "4 mpd online/shopping (cap S$1k/mo)" },
-    { name: "Citi PremierMiles", bank: "Citi", reward_unit: "Citi Miles", bonus_mpd: 2.2, base_mpd: 1.2, monthly_cap_sgd: 0, fee_sgd: 27.25, min_block: 10000, ratios: { krisflyer: 1, asiamiles: 1, avios: 1, flyingblue: 1, eva: 1 }, note: "1.2 mpd local / 2.2 mpd FCY, no expiry" },
-    { name: "OCBC 90°N", bank: "OCBC", reward_unit: "90°N Miles", bonus_mpd: 2.1, base_mpd: 1.3, monthly_cap_sgd: 0, fee_sgd: 25, min_block: 1000, ratios: { krisflyer: 1, asiamiles: 0.75, avios: 0.9, flyingblue: 1, eva: 0 }, note: "Ratio varies by partner (KF 1:1, CX 0.75, Avios 0.9)" },
-    { name: "OCBC Rewards", bank: "OCBC", reward_unit: "OCBC$", bonus_mpd: 4, base_mpd: 0.4, monthly_cap_sgd: 1110, fee_sgd: 25, min_block: 25000, ratios: { krisflyer: 0.4, asiamiles: 0.29, avios: 0.36, flyingblue: 0.4, eva: 0 }, note: "4 mpd shopping (cap ~S$1,110/mo)" },
-    { name: "HSBC Revolution", bank: "HSBC", reward_unit: "HSBC Pts", bonus_mpd: 4, base_mpd: 0.4, monthly_cap_sgd: 1000, fee_sgd: 0, min_block: 25000, ratios: { krisflyer: 0.3333, asiamiles: 0.4, avios: 0.4, flyingblue: 0.4, eva: 0.4 }, note: "Free transfers! KF is 30k:10k (3.3 mpd eff.)" },
-    { name: "HSBC TravelOne", bank: "HSBC", reward_unit: "HSBC Pts", bonus_mpd: 2.4, base_mpd: 1.2, monthly_cap_sgd: 0, fee_sgd: 0, min_block: 25000, ratios: { krisflyer: 0.3333, asiamiles: 0.4, avios: 0.4, flyingblue: 0.4, eva: 0.4 }, note: "Free instant transfers; KF is 30k:10k" },
-    { name: "Amex KrisFlyer Ascend", bank: "Amex", reward_unit: "KrisFlyer Miles", bonus_mpd: 2.0, base_mpd: 1.2, monthly_cap_sgd: 0, fee_sgd: 0, min_block: 1, ratios: { krisflyer: 1, asiamiles: 0, avios: 0, flyingblue: 0, eva: 0 }, note: "Direct KrisFlyer 1:1, no transfer fee" },
-    { name: "Amex Platinum (MR)", bank: "Amex", reward_unit: "MR Points", bonus_mpd: 1.1, base_mpd: 0.78, monthly_cap_sgd: 0, fee_sgd: 0, min_block: 5000, ratios: { krisflyer: 0.5, asiamiles: 0.5, avios: 0.5, flyingblue: 0.5, eva: 0 }, note: "1,000 MR = 500 miles (Platinum tier, 2026)" }
+    // Miles Cards
+    { card_type: "miles", name: "DBS Woman's World", bank: "DBS", reward_unit: "DBS Points", bonus_mpd: 4, base_mpd: 0.4, monthly_cap_sgd: 1000, fee_sgd: 27.25, min_block: 5000, ratios: { krisflyer: 2, asiamiles: 2, avios: 0, flyingblue: 0, eva: 0 }, note: "4 mpd online (cap S$1k/mo)" },
+    { card_type: "miles", name: "DBS Altitude", bank: "DBS", reward_unit: "DBS Points", bonus_mpd: 2.2, base_mpd: 1.3, monthly_cap_sgd: 0, fee_sgd: 27.25, min_block: 5000, ratios: { krisflyer: 2, asiamiles: 2, avios: 0, flyingblue: 0, eva: 0 }, note: "1.3 mpd local / 2.2 mpd FCY" },
+    { card_type: "miles", name: "UOB Lady's Card", bank: "UOB", reward_unit: "UNI$", bonus_mpd: 4, base_mpd: 0.4, monthly_cap_sgd: 1000, fee_sgd: 27, min_block: 5000, ratios: { krisflyer: 2, asiamiles: 2, avios: 0, flyingblue: 0, eva: 0 }, note: "4 mpd chosen category (cap S$1k/mo)" },
+    { card_type: "miles", name: "UOB PRVI Miles", bank: "UOB", reward_unit: "UNI$", bonus_mpd: 2.4, base_mpd: 1.4, monthly_cap_sgd: 0, fee_sgd: 27, min_block: 5000, ratios: { krisflyer: 2, asiamiles: 2, avios: 0, flyingblue: 0, eva: 0 }, note: "1.4 mpd local / 2.4 mpd FCY" },
+    { card_type: "miles", name: "Citi Rewards", bank: "Citi", reward_unit: "ThankYou Pts", bonus_mpd: 4, base_mpd: 0.4, monthly_cap_sgd: 1000, fee_sgd: 27.25, min_block: 25000, ratios: { krisflyer: 0.4, asiamiles: 0.4, avios: 0.4, flyingblue: 0.4, eva: 0.4 }, note: "4 mpd online/shopping (cap S$1k/mo)" },
+    { card_type: "miles", name: "Citi PremierMiles", bank: "Citi", reward_unit: "Citi Miles", bonus_mpd: 2.2, base_mpd: 1.2, monthly_cap_sgd: 0, fee_sgd: 27.25, min_block: 10000, ratios: { krisflyer: 1, asiamiles: 1, avios: 1, flyingblue: 1, eva: 1 }, note: "1.2 mpd local / 2.2 mpd FCY, no expiry" },
+    { card_type: "miles", name: "OCBC 90°N", bank: "OCBC", reward_unit: "90°N Miles", bonus_mpd: 2.1, base_mpd: 1.3, monthly_cap_sgd: 0, fee_sgd: 25, min_block: 1000, ratios: { krisflyer: 1, asiamiles: 0.75, avios: 0.9, flyingblue: 1, eva: 0 }, note: "KF 1:1, CX 0.75, Avios 0.9" },
+    { card_type: "miles", name: "OCBC Rewards", bank: "OCBC", reward_unit: "OCBC$", bonus_mpd: 4, base_mpd: 0.4, monthly_cap_sgd: 1110, fee_sgd: 25, min_block: 25000, ratios: { krisflyer: 0.4, asiamiles: 0.29, avios: 0.36, flyingblue: 0.4, eva: 0 }, note: "4 mpd shopping (cap ~S$1,110/mo)" },
+    { card_type: "miles", name: "HSBC Revolution", bank: "HSBC", reward_unit: "HSBC Pts", bonus_mpd: 4, base_mpd: 0.4, monthly_cap_sgd: 1000, fee_sgd: 0, min_block: 25000, ratios: { krisflyer: 0.3333, asiamiles: 0.4, avios: 0.4, flyingblue: 0.4, eva: 0.4 }, note: "Free transfers! KF 30k:10k (3.3 mpd eff.)" },
+    { card_type: "miles", name: "HSBC TravelOne", bank: "HSBC", reward_unit: "HSBC Pts", bonus_mpd: 2.4, base_mpd: 1.2, monthly_cap_sgd: 0, fee_sgd: 0, min_block: 25000, ratios: { krisflyer: 0.3333, asiamiles: 0.4, avios: 0.4, flyingblue: 0.4, eva: 0.4 }, note: "Free instant transfers; KF 30k:10k" },
+    { card_type: "miles", name: "Amex KrisFlyer Ascend", bank: "Amex", reward_unit: "KrisFlyer Miles", bonus_mpd: 2.0, base_mpd: 1.2, monthly_cap_sgd: 0, fee_sgd: 0, min_block: 1, ratios: { krisflyer: 1, asiamiles: 0, avios: 0, flyingblue: 0, eva: 0 }, note: "Direct KrisFlyer 1:1, no transfer fee" },
+    { card_type: "miles", name: "Amex Platinum (MR)", bank: "Amex", reward_unit: "MR Points", bonus_mpd: 1.1, base_mpd: 0.78, monthly_cap_sgd: 0, fee_sgd: 0, min_block: 5000, ratios: { krisflyer: 0.5, asiamiles: 0.5, avios: 0.5, flyingblue: 0.5, eva: 0 }, note: "1,000 MR = 500 miles (Platinum tier, 2026)" },
+    // Cashback Cards
+    { card_type: "cashback", name: "UOB EVOL", bank: "UOB", cashback_pct: 10, base_cashback_pct: 0.3, min_spend_sgd: 800, monthly_cb_cap_sgd: 80, monthly_cap_sgd: 0, note: "10% online/mobile contactless (min spend)" },
+    { card_type: "cashback", name: "DBS Live Fresh", bank: "DBS", cashback_pct: 6, base_cashback_pct: 0.3, min_spend_sgd: 800, monthly_cb_cap_sgd: 70, monthly_cap_sgd: 0, note: "6% shopping/transport (min spend)" },
+    { card_type: "cashback", name: "OCBC FRANK", bank: "OCBC", cashback_pct: 8, base_cashback_pct: 0.3, min_spend_sgd: 800, monthly_cb_cap_sgd: 100, monthly_cap_sgd: 0, note: "8% online/contactless (min spend)" },
+    { card_type: "cashback", name: "Citi Cash Back+", bank: "Citi", cashback_pct: 1.6, base_cashback_pct: 1.6, min_spend_sgd: 0, monthly_cb_cap_sgd: 0, monthly_cap_sgd: 0, note: "1.6% unlimited cashback, no min spend" },
+    { card_type: "cashback", name: "Mari Credit Card", bank: "MariBank", cashback_pct: 1.7, base_cashback_pct: 1.7, min_spend_sgd: 0, monthly_cb_cap_sgd: 0, monthly_cap_sgd: 0, note: "1.7% unlimited local cashback" },
+    { card_type: "cashback", name: "Amex True Cashback", bank: "Amex", cashback_pct: 1.5, base_cashback_pct: 1.5, min_spend_sgd: 0, monthly_cb_cap_sgd: 0, monthly_cap_sgd: 0, note: "1.5% unlimited cashback" },
+    { card_type: "cashback", name: "SC Simply Cash", bank: "StanChart", cashback_pct: 1.5, base_cashback_pct: 1.5, min_spend_sgd: 0, monthly_cb_cap_sgd: 0, monthly_cap_sgd: 0, note: "1.5% unlimited cashback" },
+    { card_type: "cashback", name: "Trust Cashback", bank: "Trust", cashback_pct: 1.0, base_cashback_pct: 1.0, min_spend_sgd: 0, monthly_cb_cap_sgd: 0, monthly_cap_sgd: 0, note: "Up to 15% bonus category / 1% unlimited" },
+    // Debit & Savings Cards
+    { card_type: "debit", name: "DBS / POSB Debit", bank: "DBS", linked_account: "", bonus_spend_req: 500, cashback_pct: 0, note: "Linked to DBS Multiplier / savings account" },
+    { card_type: "debit", name: "OCBC 360 Debit", bank: "OCBC", linked_account: "", bonus_spend_req: 500, cashback_pct: 0, note: "S$500/mo spend unlocks 360 bonus interest" },
+    { card_type: "debit", name: "UOB One Debit", bank: "UOB", linked_account: "", bonus_spend_req: 500, cashback_pct: 0, note: "S$500/mo spend unlocks UOB One interest" },
+    { card_type: "debit", name: "MariBank Debit", bank: "MariBank", linked_account: "", bonus_spend_req: 0, cashback_pct: 0, note: "Direct savings account debit card" },
+    { card_type: "debit", name: "GXS Debit Card", bank: "GXS", linked_account: "", bonus_spend_req: 0, cashback_pct: 0, note: "Instant cashback / savings debit card" },
+    { card_type: "debit", name: "Trust Debit Card", bank: "Trust", linked_account: "", bonus_spend_req: 0, cashback_pct: 0, note: "Zero FX fee debit card" },
+    { card_type: "debit", name: "YouTrip / Revolut", bank: "Multi-CCY", linked_account: "", bonus_spend_req: 0, cashback_pct: 0, note: "Multi-currency travel wallet & debit card" }
   ];
 
   let selectedCardId = state.cards[0]?.id || "";
   let selectedAirline = "krisflyer";
+  let cardFilter = "all"; // "all" | "miles" | "cashback" | "debit"
   let calcPresetIdx = 0;
   let calcPtsInput = 10000;
   let newCardPresetIdx = 0;
+  let newCardMode = "preset"; // "preset" | "custom"
+  let newCustomCardType = "cashback";
+
+  const getCardType = (c) => c?.card_type || "miles";
+  const cardTypeBadge = (c) => {
+    const t = getCardType(c);
+    if (t === "cashback") return "%";
+    if (t === "debit") return "▤";
+    return "✈";
+  };
 
   function getCardById(id) {
     return state.cards.find(c => c.id === id) || null;
@@ -197,7 +226,18 @@
       .reduce((s, t) => s + Number(t.amount || 0), 0);
   }
 
+  function getEstCardCashback(card, spend) {
+    if (getCardType(card) !== "cashback") return 0;
+    const minSpend = Number(card.min_spend_sgd || 0);
+    const rate = spend >= minSpend ? Number(card.cashback_pct || 0) : Number(card.base_cashback_pct || 0);
+    let cb = spend * (rate / 100);
+    const cap = Number(card.monthly_cb_cap_sgd || 0);
+    if (cap > 0) cb = Math.min(cb, cap);
+    return Math.round(cb * 100) / 100;
+  }
+
   function getCardAirlineMiles(card, airlineKey) {
+    if (getCardType(card) !== "miles") return 0;
     const ratio = Number(card?.ratios?.[airlineKey] || 0);
     return Math.floor((Number(card?.points_balance || 0)) * ratio);
   }
@@ -728,7 +768,7 @@
                 <div>
                   <div class="kpi-label" style="margin-bottom:6px;">Which Card?</div>
                   <div class="chips">
-                    ${state.cards.map(c => `<button type="button" class="chip qa-card ${c.id === selectedCardId ? "active" : ""}" data-card-id="${escHtml(c.id)}">${escHtml(c.name)}</button>`).join("")}
+                    ${state.cards.map(c => `<button type="button" class="chip qa-card ${c.id === selectedCardId ? "active" : ""}" data-card-id="${escHtml(c.id)}">${cardTypeBadge(c)} ${escHtml(c.name)}</button>`).join("")}
                     <button type="button" class="chip" id="btnJumpCards" style="border-style:dashed;">+ Manage</button>
                   </div>
                 </div>
@@ -924,13 +964,56 @@
         </section>
 
         <section class="card stack" style="gap:12px;">
-          <h2>Assets &amp; YA 2027 Tax Snapshot</h2>
-          ${state.assets.map((a, i) => `
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;">
-              <span>${a.name}</span>
-              <input class="asset-edit mono" data-i="${i}" type="number" step="100" value="${a.value}" style="width:120px;text-align:right;padding:5px 8px;" />
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <h2 style="margin:0;">Accounts &amp; Net Worth</h2>
+            <span class="kpi-label">Feeds Transfers &amp; Debit links</span>
+          </div>
+          <div class="stack" style="gap:8px;">
+            ${state.assets.map((a, i) => `
+              <div style="display:grid;grid-template-columns:1fr 98px auto;gap:6px;align-items:center;font-size:12px;">
+                <div style="min-width:0;display:flex;flex-direction:column;gap:2px;">
+                  <input class="asset-name-edit" data-i="${i}" type="text" value="${escHtml(a.name)}" style="padding:4px 7px;font-size:12px;font-weight:600;" />
+                  <div class="kpi-label" style="display:flex;gap:6px;align-items:center;">
+                    <select class="asset-cat-edit" data-i="${i}" style="padding:2px 4px;font-size:11px;width:auto;">
+                      ${["Cash", "Cash Equivalent", "Bonds", "Investments", "SRS", "Crypto", "Property", "Other"].map(cat => `<option value="${cat}" ${a.category === cat ? "selected" : ""}>${cat}</option>`).join("")}
+                    </select>
+                    <input class="asset-yield-edit mono" data-i="${i}" type="number" step="0.1" value="${Number(a.yield_pct || 0)}" style="width:52px;padding:2px 4px;font-size:11px;" title="Est. % yield p.a." />%
+                  </div>
+                </div>
+                <input class="asset-edit mono" data-i="${i}" type="number" step="100" value="${a.value}" style="text-align:right;padding:5px 7px;font-size:12px;" />
+                <button type="button" class="btn btn-sm btn-danger asset-del" data-i="${i}" style="padding:3px 7px;" title="Delete account">×</button>
+              </div>
+            `).join("")}
+          </div>
+
+          <form id="addAssetForm" style="display:grid;grid-template-columns:1fr 110px 88px auto;gap:6px;padding-top:10px;border-top:1px solid var(--border);">
+            <input id="newAssetName" type="text" placeholder="Add account (e.g. OCBC 360)" required style="font-size:12px;padding:6px 8px;" />
+            <select id="newAssetCat" style="font-size:12px;padding:6px 4px;">
+              ${["Cash", "Cash Equivalent", "Bonds", "Investments", "SRS", "Crypto", "Property", "Other"].map(cat => `<option value="${cat}">${cat}</option>`).join("")}
+            </select>
+            <input id="newAssetVal" type="number" step="100" placeholder="S$ 0" style="font-size:12px;padding:6px 7px;" class="mono" />
+            <button type="submit" class="btn btn-primary btn-sm">+ Add</button>
+          </form>
+
+          <div style="padding-top:10px;border-top:1px solid var(--border);" class="stack">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong style="font-size:12px;">Liabilities</strong>
+              <span class="kpi-label mono text-danger">-${fmt(t.liabTotal)}</span>
             </div>
-          `).join("")}
+            ${state.liabilities.map((l, i) => `
+              <div style="display:grid;grid-template-columns:1fr 98px auto;gap:6px;align-items:center;font-size:12px;">
+                <input class="liab-name-edit" data-i="${i}" type="text" value="${escHtml(l.name)}" style="padding:4px 7px;font-size:12px;" />
+                <input class="liab-edit mono" data-i="${i}" type="number" step="50" value="${l.value}" style="text-align:right;padding:5px 7px;font-size:12px;" />
+                <button type="button" class="btn btn-sm btn-danger liab-del" data-i="${i}" style="padding:3px 7px;" title="Delete liability">×</button>
+              </div>
+            `).join("")}
+            <form id="addLiabForm" style="display:grid;grid-template-columns:1fr 98px auto;gap:6px;">
+              <input id="newLiabName" type="text" placeholder="Add liability (e.g. Car Loan)" required style="font-size:12px;padding:6px 8px;" />
+              <input id="newLiabVal" type="number" step="50" placeholder="S$ 0" style="font-size:12px;padding:6px 7px;" class="mono" />
+              <button type="submit" class="btn btn-sm">+ Add</button>
+            </form>
+          </div>
+
           <div style="padding-top:10px;border-top:1px solid var(--border);font-size:12px;" class="muted">
             YA 2027 est. tax: <strong style="color:var(--fg);">${fmt(tx.tax)}</strong> (marginal ${(tx.marginal * 100).toFixed(1)}%).
             Maxing S$15.3k SRS + S$8k RSTU saves <strong class="text-success">${fmt(Math.max(0, tx.tax - calcTax({ srs_contribution: 15300, rstu_self: 8000 }).tax))}</strong>.
@@ -942,56 +1025,135 @@
 
   function viewCards() {
     const airlineObj = AIRLINES.find(a => a.key === selectedAirline) || AIRLINES[0];
+    const milesCards = state.cards.filter(c => getCardType(c) === "miles");
+    const cbCards = state.cards.filter(c => getCardType(c) === "cashback");
+    const debitCards = state.cards.filter(c => getCardType(c) === "debit");
     const totalsByAirline = AIRLINES.map(a => ({
       ...a,
-      total: state.cards.reduce((sum, c) => sum + getCardAirlineMiles(c, a.key), 0)
+      total: milesCards.reduce((sum, c) => sum + getCardAirlineMiles(c, a.key), 0)
     }));
     const selectedTotal = totalsByAirline.find(a => a.key === selectedAirline)?.total || 0;
     const ym = monthISO();
     const totalCardSpend = state.cards.reduce((s, c) => s + getMonthCardSpend(c.id, ym), 0);
-    const calcPreset = CARD_PRESETS[calcPresetIdx] || CARD_PRESETS[0];
+    const totalCashbackEst = cbCards.reduce((s, c) => s + getEstCardCashback(c, getMonthCardSpend(c.id, ym)), 0);
+    const milesPresets = CARD_PRESETS.filter(p => p.card_type === "miles");
+    const calcPreset = milesPresets[calcPresetIdx] || milesPresets[0];
+    const accts = state.assets.map(a => a.name);
+
+    const visibleCards = state.cards
+      .map((c, i) => ({ c, i }))
+      .filter(({ c }) => cardFilter === "all" || getCardType(c) === cardFilter);
 
     return `
       <div class="grid-3">
         <div class="card">
-          <div class="kpi-label">Total Convertible → ${escHtml(airlineObj.name)}</div>
+          <div class="kpi-label">Convertible → ${escHtml(airlineObj.name)}</div>
           <div class="kpi-val">${selectedTotal.toLocaleString("en-SG")} <span class="muted" style="font-size:13px;font-weight:500;">mi</span></div>
-          <div class="kpi-sub">Across ${state.cards.filter(c => (c.ratios?.[selectedAirline] || 0) > 0).length} eligible card(s)</div>
+          <div class="kpi-sub">${milesCards.length} miles card(s) · ~${fmt(selectedTotal * 0.018)} value</div>
         </div>
         <div class="card">
-          <div class="kpi-label">Card Spend (${ym})</div>
+          <div class="kpi-label">Est. Cashback (${ym})</div>
+          <div class="kpi-val text-success">${fmt(totalCashbackEst, 2)}</div>
+          <div class="kpi-sub">${cbCards.length} cashback card(s)</div>
+        </div>
+        <div class="card">
+          <div class="kpi-label">Total Card Spend (${ym})</div>
           <div class="kpi-val">${fmt(totalCardSpend, 2)}</div>
-          <div class="kpi-sub">Auto-tracked from + Quick Add</div>
-        </div>
-        <div class="card">
-          <div class="kpi-label">Est. Value (@ 1.8¢ / mile)</div>
-          <div class="kpi-val text-success">${fmt(selectedTotal * 0.018)}</div>
-          <div class="kpi-sub">Typical SG business-class benchmark</div>
+          <div class="kpi-sub">${debitCards.length} debit / savings card(s)</div>
         </div>
       </div>
 
       <section class="card stack" style="gap:12px;">
         <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
-          <h2 style="margin:0;">Select Target Airline Program</h2>
-          <span class="kpi-label">Compare all programs below</span>
+          <h2 style="margin:0;">My Cards</h2>
+          <div class="chips">
+            ${[
+              ["all", `All (${state.cards.length})`],
+              ["miles", `✈ Miles (${milesCards.length})`],
+              ["cashback", `% Cashback (${cbCards.length})`],
+              ["debit", `▤ Debit (${debitCards.length})`]
+            ].map(([val, lbl]) => `<button type="button" class="chip card-filter ${cardFilter === val ? "active" : ""}" data-filter="${val}">${lbl}</button>`).join("")}
+          </div>
         </div>
-        <div class="chips">
-          ${AIRLINES.map(a => `<button type="button" class="chip airline-pick ${a.key === selectedAirline ? "active" : ""}" data-airline="${a.key}">${escHtml(a.short)}</button>`).join("")}
-        </div>
-        <div class="grid-3" style="gap:8px;">
-          ${totalsByAirline.map(a => `
-            <div style="background:var(--bg);padding:10px 12px;border-radius:10px;border:1px solid ${a.key === selectedAirline ? "var(--primary)" : "var(--border)"};display:flex;justify-content:space-between;align-items:center;font-size:12px;">
-              <span>${escHtml(a.name)}</span>
-              <strong class="mono">${a.total.toLocaleString("en-SG")} mi</strong>
-            </div>
-          `).join("")}
-        </div>
-      </section>
 
-      <section class="card stack" style="gap:12px;">
-        <h2 style="margin:0;">My Cards &amp; Points Balances</h2>
-        ${state.cards.map((c, i) => {
+        ${visibleCards.map(({ c, i }) => {
+          const tp = getCardType(c);
           const spend = getMonthCardSpend(c.id, ym);
+
+          if (tp === "cashback") {
+            const minSpend = Number(c.min_spend_sgd || 0);
+            const pctMin = minSpend > 0 ? Math.min(100, (spend / minSpend) * 100) : 100;
+            const cbEst = getEstCardCashback(c, spend);
+            const cbCap = Number(c.monthly_cb_cap_sgd || 0);
+            const metMin = minSpend === 0 || spend >= minSpend;
+            return `
+              <div style="padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--border);" class="stack">
+                <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <div>
+                    <div style="font-weight:700;font-size:14px;">% ${escHtml(c.name)} <span class="muted" style="font-weight:500;font-size:12px;">· ${escHtml(c.bank)} · Cashback</span></div>
+                    <div class="kpi-label">${escHtml(c.cashback_pct)}% bonus${minSpend > 0 ? ` (min ${fmt(minSpend, 0)}/mo)` : " (no min spend)"}${cbCap > 0 ? ` · cap ${fmt(cbCap, 0)}/mo` : " · uncapped"}</div>
+                    ${c.note ? `<div class="kpi-label" style="margin-top:2px;">${escHtml(c.note)}</div>` : ""}
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <div style="text-align:right;">
+                      <div class="kpi-label">Est. Cashback</div>
+                      <div class="mono text-success" style="font-weight:700;font-size:15px;">+${fmt(cbEst, 2)}</div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-danger card-del" data-i="${i}" title="Remove card">×</button>
+                  </div>
+                </div>
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+                    <span class="muted">Monthly Spend${minSpend > 0 ? " vs Min Spend" : ""}</span>
+                    <span class="mono ${metMin ? "text-success" : "muted"}">${fmt(spend, 0)}${minSpend > 0 ? ` / ${fmt(minSpend, 0)}${metMin ? " ✓" : ""}` : ""}</span>
+                  </div>
+                  ${minSpend > 0 ? `<div class="bar-track"><div class="bar-fill" style="width:${pctMin}%;background:${metMin ? "var(--success)" : "var(--warning)"};"></div></div>` : ""}
+                </div>
+              </div>
+            `;
+          }
+
+          if (tp === "debit") {
+            const req = Number(c.bonus_spend_req || 0);
+            const pctReq = req > 0 ? Math.min(100, (spend / req) * 100) : 0;
+            const metReq = req === 0 || spend >= req;
+            return `
+              <div style="padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--border);" class="stack">
+                <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px;">
+                  <div>
+                    <div style="font-weight:700;font-size:14px;">▤ ${escHtml(c.name)} <span class="muted" style="font-weight:500;font-size:12px;">· ${escHtml(c.bank)} · Debit / Savings</span></div>
+                    ${c.note ? `<div class="kpi-label" style="margin-top:2px;">${escHtml(c.note)}</div>` : ""}
+                  </div>
+                  <div style="display:flex;align-items:center;gap:8px;">
+                    <div style="text-align:right;">
+                      <div class="kpi-label">Spend (${ym})</div>
+                      <div class="mono" style="font-weight:700;font-size:15px;">${fmt(spend, 2)}</div>
+                    </div>
+                    <button type="button" class="btn btn-sm btn-danger card-del" data-i="${i}" title="Remove card">×</button>
+                  </div>
+                </div>
+                <div class="grid-2" style="gap:10px;align-items:end;">
+                  <label class="field">Linked Savings Account
+                    <select class="card-link-edit" data-i="${i}">
+                      <option value="">Not linked</option>
+                      ${accts.map(a => `<option value="${escHtml(a)}" ${c.linked_account === a ? "selected" : ""}>${escHtml(a)}</option>`).join("")}
+                    </select>
+                  </label>
+                  ${req > 0 ? `
+                    <div>
+                      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
+                        <span class="muted">Bonus Interest Req.</span>
+                        <span class="mono ${metReq ? "text-success" : "muted"}">${fmt(spend, 0)} / ${fmt(req, 0)}${metReq ? " ✓" : ""}</span>
+                      </div>
+                      <div class="bar-track"><div class="bar-fill" style="width:${pctReq}%;background:${metReq ? "var(--success)" : "var(--warning)"};"></div></div>
+                    </div>
+                  ` : `<div class="kpi-label">Customise linked accounts in the <strong>Overview</strong> tab.</div>`}
+                </div>
+              </div>
+            `;
+          }
+
+          // Miles Card
           const cap = Number(c.monthly_cap_sgd || 0);
           const pct = cap > 0 ? Math.min(100, (spend / cap) * 100) : 0;
           const over = cap > 0 && spend > cap;
@@ -1001,7 +1163,7 @@
             <div style="padding:12px;border-radius:12px;background:var(--bg);border:1px solid var(--border);" class="stack">
               <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:8px;">
                 <div>
-                  <div style="font-weight:700;font-size:14px;">${escHtml(c.name)} <span class="muted" style="font-weight:500;font-size:12px;">· ${escHtml(c.bank)}</span></div>
+                  <div style="font-weight:700;font-size:14px;">✈ ${escHtml(c.name)} <span class="muted" style="font-weight:500;font-size:12px;">· ${escHtml(c.bank)} · Miles</span></div>
                   <div class="kpi-label">${escHtml(c.bonus_mpd)} mpd bonus / ${escHtml(c.base_mpd)} mpd base · Fee: ${c.fee_sgd > 0 ? fmt(c.fee_sgd, 2) : "Free"} · Min block: ${Number(c.min_block || 0).toLocaleString()}</div>
                   ${c.note ? `<div class="kpi-label" style="margin-top:2px;">${escHtml(c.note)}</div>` : ""}
                 </div>
@@ -1027,16 +1189,106 @@
               </div>
             </div>
           `;
-        }).join("") || `<div class="muted" style="font-size:12px;">No cards added yet. Add one below!</div>`}
+        }).join("") || `<div class="muted" style="font-size:12px;">No cards in this category yet. Add one below!</div>`}
       </section>
+
+      ${(cardFilter === "all" || cardFilter === "miles") ? `
+        <section class="card stack" style="gap:12px;">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;">
+            <h2 style="margin:0;">Miles Translation by Airline</h2>
+            <span class="kpi-label">2026 SG bank ratios</span>
+          </div>
+          <div class="chips">
+            ${AIRLINES.map(a => `<button type="button" class="chip airline-pick ${a.key === selectedAirline ? "active" : ""}" data-airline="${a.key}">${escHtml(a.short)}</button>`).join("")}
+          </div>
+          <div class="grid-3" style="gap:8px;">
+            ${totalsByAirline.map(a => `
+              <div style="background:var(--bg);padding:10px 12px;border-radius:10px;border:1px solid ${a.key === selectedAirline ? "var(--primary)" : "var(--border)"};display:flex;justify-content:space-between;align-items:center;font-size:12px;">
+                <span>${escHtml(a.name)}</span>
+                <strong class="mono">${a.total.toLocaleString("en-SG")} mi</strong>
+              </div>
+            `).join("")}
+          </div>
+        </section>
+      ` : ""}
 
       <div class="grid-2">
         <section class="card stack" style="gap:12px;">
+          <h2 style="margin:0;">Add Card (Miles, Cashback or Debit)</h2>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg);padding:4px;border-radius:10px;border:1px solid var(--border);">
+            <button type="button" class="btn btn-sm new-card-mode ${newCardMode === "preset" ? "btn-primary" : ""}" data-mode="preset" style="border:none;">SG Preset</button>
+            <button type="button" class="btn btn-sm new-card-mode ${newCardMode === "custom" ? "btn-primary" : ""}" data-mode="custom" style="border:none;">Custom Card</button>
+          </div>
+          ${newCardMode === "preset" ? `
+            <form id="addCardForm" class="stack" style="gap:10px;">
+              <label class="field">Choose Card Preset
+                <select id="newCardPreset">
+                  <optgroup label="Miles Cards (2026 ratios)">
+                    ${CARD_PRESETS.map((p, idx) => p.card_type === "miles" ? `<option value="${idx}" ${idx === newCardPresetIdx ? "selected" : ""}>✈ ${escHtml(p.name)} (${escHtml(p.bank)} · ${escHtml(p.reward_unit)})</option>` : "").join("")}
+                  </optgroup>
+                  <optgroup label="Cashback Cards">
+                    ${CARD_PRESETS.map((p, idx) => p.card_type === "cashback" ? `<option value="${idx}" ${idx === newCardPresetIdx ? "selected" : ""}>% ${escHtml(p.name)} (${escHtml(p.bank)} · ${p.cashback_pct}%)</option>` : "").join("")}
+                  </optgroup>
+                  <optgroup label="Debit &amp; Savings Cards">
+                    ${CARD_PRESETS.map((p, idx) => p.card_type === "debit" ? `<option value="${idx}" ${idx === newCardPresetIdx ? "selected" : ""}>▤ ${escHtml(p.name)} (${escHtml(p.bank)})</option>` : "").join("")}
+                  </optgroup>
+                </select>
+              </label>
+              <div class="grid-2" style="gap:10px;">
+                <label class="field">Nickname (optional)<input id="newCardName" type="text" placeholder="Leave blank for preset" /></label>
+                <label class="field">Starting Points (Miles cards)<input id="newCardPts" type="number" min="0" step="100" value="0" class="mono" /></label>
+              </div>
+              <button type="submit" class="btn btn-primary btn-block">+ Add Preset Card</button>
+            </form>
+          ` : `
+            <form id="addCustomCardForm" class="stack" style="gap:10px;">
+              <div class="grid-2" style="gap:10px;">
+                <label class="field">Card Type
+                  <select id="custCardType">
+                    <option value="cashback" ${newCustomCardType === "cashback" ? "selected" : ""}>Cashback Card</option>
+                    <option value="debit" ${newCustomCardType === "debit" ? "selected" : ""}>Debit / Savings Card</option>
+                    <option value="miles" ${newCustomCardType === "miles" ? "selected" : ""}>Miles Card</option>
+                  </select>
+                </label>
+                <label class="field">Bank / Issuer<input id="custCardBank" type="text" placeholder="e.g. DBS, OCBC, MariBank" required /></label>
+              </div>
+              <label class="field">Card Name<input id="custCardName" type="text" placeholder="e.g. My OCBC 360 Debit" required /></label>
+              ${newCustomCardType === "cashback" ? `
+                <div class="grid-3" style="gap:8px;">
+                  <label class="field">Cashback %<input id="custCbPct" type="number" step="0.1" value="1.5" class="mono" /></label>
+                  <label class="field">Min Spend S$<input id="custCbMin" type="number" step="50" value="0" class="mono" /></label>
+                  <label class="field">Cap S$/mo<input id="custCbCap" type="number" step="10" value="0" class="mono" /></label>
+                </div>
+              ` : ""}
+              ${newCustomCardType === "debit" ? `
+                <div class="grid-2" style="gap:10px;">
+                  <label class="field">Linked Account
+                    <select id="custLinkAcct">
+                      <option value="">Not linked</option>
+                      ${accts.map(a => `<option value="${escHtml(a)}">${escHtml(a)}</option>`).join("")}
+                    </select>
+                  </label>
+                  <label class="field">Bonus Spend Req. (S$/mo)<input id="custSpendReq" type="number" step="50" value="500" class="mono" /></label>
+                </div>
+              ` : ""}
+              ${newCustomCardType === "miles" ? `
+                <div class="grid-3" style="gap:8px;">
+                  <label class="field">Bonus mpd<input id="custMpd" type="number" step="0.1" value="4" class="mono" /></label>
+                  <label class="field">Cap S$/mo<input id="custCap" type="number" step="100" value="1000" class="mono" /></label>
+                  <label class="field">Starting Pts<input id="custPts" type="number" step="100" value="0" class="mono" /></label>
+                </div>
+              ` : ""}
+              <button type="submit" class="btn btn-primary btn-block">+ Add Custom Card</button>
+            </form>
+          `}
+        </section>
+
+        <section class="card stack" style="gap:12px;">
           <h2 style="margin:0;">Quick Points → Miles Calculator</h2>
           <div class="grid-2" style="gap:10px;">
-            <label class="field">Card / Bank Currency
+            <label class="field">Miles Card / Currency
               <select id="calcPresetSel">
-                ${CARD_PRESETS.map((p, idx) => `<option value="${idx}" ${idx === calcPresetIdx ? "selected" : ""}>${escHtml(p.name)} (${escHtml(p.reward_unit)})</option>`).join("")}
+                ${milesPresets.map((p, idx) => `<option value="${idx}" ${idx === calcPresetIdx ? "selected" : ""}>${escHtml(p.name)} (${escHtml(p.reward_unit)})</option>`).join("")}
               </select>
             </label>
             <label class="field">Points Amount
@@ -1055,23 +1307,7 @@
               </tbody>
             </table>
           </div>
-          <div class="kpi-label">Transfer fee: ${calcPreset.fee_sgd > 0 ? fmt(calcPreset.fee_sgd, 2) : "Free"} · Min block: ${calcPreset.min_block.toLocaleString()} ${escHtml(calcPreset.reward_unit)}. Always verify in your bank app before converting.</div>
-        </section>
-
-        <section class="card stack" style="gap:12px;">
-          <h2 style="margin:0;">Add Credit Card</h2>
-          <form id="addCardForm" class="stack" style="gap:10px;">
-            <label class="field">Preset (2026 SG Miles Ratios)
-              <select id="newCardPreset">
-                ${CARD_PRESETS.map((p, idx) => `<option value="${idx}" ${idx === newCardPresetIdx ? "selected" : ""}>${escHtml(p.name)} (${escHtml(p.bank)} · ${escHtml(p.reward_unit)})</option>`).join("")}
-              </select>
-            </label>
-            <div class="grid-2" style="gap:10px;">
-              <label class="field">Card Nickname<input id="newCardName" type="text" placeholder="Leave blank for preset name" /></label>
-              <label class="field">Current Points Balance<input id="newCardPts" type="number" min="0" step="100" value="0" class="mono" /></label>
-            </div>
-            <button type="submit" class="btn btn-primary btn-block">+ Add Card</button>
-          </form>
+          <div class="kpi-label">Transfer fee: ${calcPreset.fee_sgd > 0 ? fmt(calcPreset.fee_sgd, 2) : "Free"} · Min block: ${calcPreset.min_block.toLocaleString()} ${escHtml(calcPreset.reward_unit)}. Always verify in your bank app.</div>
         </section>
       </div>
     `;
@@ -1372,7 +1608,11 @@
     }));
     document.getElementById("btnJumpCards")?.addEventListener("click", () => switchTab("cards"));
 
-    // Cards & Miles tab events
+    // Cards tab events
+    document.querySelectorAll(".card-filter").forEach(b => b.addEventListener("click", () => {
+      cardFilter = b.dataset.filter;
+      render();
+    }));
     document.querySelectorAll(".airline-pick").forEach(b => b.addEventListener("click", () => {
       selectedAirline = b.dataset.airline;
       render();
@@ -1381,6 +1621,11 @@
       state.cards[Number(el.dataset.i)].points_balance = Math.max(0, parseFloat(el.value) || 0);
       saveState(true);
       render();
+    }));
+    document.querySelectorAll(".card-link-edit").forEach(el => el.addEventListener("change", () => {
+      state.cards[Number(el.dataset.i)].linked_account = el.value;
+      saveState(true);
+      toast("Updated linked account.");
     }));
     document.querySelectorAll(".card-del").forEach(el => el.addEventListener("click", () => {
       const idx = Number(el.dataset.i);
@@ -1398,6 +1643,14 @@
       calcPtsInput = Math.max(0, parseFloat(e.target.value) || 0);
       render();
     });
+    document.querySelectorAll(".new-card-mode").forEach(b => b.addEventListener("click", () => {
+      newCardMode = b.dataset.mode;
+      render();
+    }));
+    document.getElementById("custCardType")?.addEventListener("change", e => {
+      newCustomCardType = e.target.value;
+      render();
+    });
     document.getElementById("newCardPreset")?.addEventListener("change", e => {
       newCardPresetIdx = Number(e.target.value) || 0;
     });
@@ -1410,12 +1663,52 @@
         id: "card-" + Date.now(),
         ...structuredClone(preset),
         name: customName || preset.name,
-        points_balance: pts
+        points_balance: preset.card_type === "miles" ? pts : 0
       };
       state.cards.push(card);
       selectedCardId = card.id;
       saveState(true);
       toast(`Added card "${card.name}"`);
+      render();
+    });
+    document.getElementById("addCustomCardForm")?.addEventListener("submit", e => {
+      e.preventDefault();
+      const name = document.getElementById("custCardName")?.value.trim();
+      const bank = document.getElementById("custCardBank")?.value.trim() || "Bank";
+      if (!name) return;
+      let card = { id: "card-" + Date.now(), card_type: newCustomCardType, name, bank, note: "Custom card" };
+      if (newCustomCardType === "cashback") {
+        const pct = Math.max(0, parseFloat(document.getElementById("custCbPct")?.value) || 0);
+        card = {
+          ...card,
+          cashback_pct: pct,
+          base_cashback_pct: pct,
+          min_spend_sgd: Math.max(0, parseFloat(document.getElementById("custCbMin")?.value) || 0),
+          monthly_cb_cap_sgd: Math.max(0, parseFloat(document.getElementById("custCbCap")?.value) || 0)
+        };
+      } else if (newCustomCardType === "debit") {
+        card = {
+          ...card,
+          linked_account: document.getElementById("custLinkAcct")?.value || "",
+          bonus_spend_req: Math.max(0, parseFloat(document.getElementById("custSpendReq")?.value) || 0)
+        };
+      } else {
+        card = {
+          ...card,
+          reward_unit: "Points",
+          bonus_mpd: Math.max(0, parseFloat(document.getElementById("custMpd")?.value) || 0),
+          base_mpd: 0.4,
+          monthly_cap_sgd: Math.max(0, parseFloat(document.getElementById("custCap")?.value) || 0),
+          points_balance: Math.max(0, parseFloat(document.getElementById("custPts")?.value) || 0),
+          fee_sgd: 0,
+          min_block: 1000,
+          ratios: { krisflyer: 1, asiamiles: 1, avios: 0, flyingblue: 0, eva: 0 }
+        };
+      }
+      state.cards.push(card);
+      selectedCardId = card.id;
+      saveState(true);
+      toast(`Added custom ${newCustomCardType} card "${name}"`);
       render();
     });
 
@@ -1464,15 +1757,23 @@
 
         let milesNote = "";
         if (usedCard) {
-          const spentBefore = getMonthCardSpend(usedCard.id, date.slice(0, 7)) - tx.amount;
-          const cap = Number(usedCard.monthly_cap_sgd || 0);
-          const mpd = (cap === 0 || spentBefore < cap) ? Number(usedCard.bonus_mpd || 0) : Number(usedCard.base_mpd || 0);
-          const estMiles = Math.round(tx.amount * mpd);
-          const ratio = getCardPrimaryRatio(usedCard);
-          const estPts = ratio > 0 ? Math.round(estMiles / ratio) : 0;
-          if (estPts > 0) {
-            usedCard.points_balance = Number(usedCard.points_balance || 0) + estPts;
-            milesNote = ` (+${estMiles.toLocaleString()} mi est.)`;
+          const tp = getCardType(usedCard);
+          if (tp === "miles") {
+            const spentBefore = getMonthCardSpend(usedCard.id, date.slice(0, 7)) - tx.amount;
+            const cap = Number(usedCard.monthly_cap_sgd || 0);
+            const mpd = (cap === 0 || spentBefore < cap) ? Number(usedCard.bonus_mpd || 0) : Number(usedCard.base_mpd || 0);
+            const estMiles = Math.round(tx.amount * mpd);
+            const ratio = getCardPrimaryRatio(usedCard);
+            const estPts = ratio > 0 ? Math.round(estMiles / ratio) : 0;
+            if (estPts > 0) {
+              usedCard.points_balance = Number(usedCard.points_balance || 0) + estPts;
+              milesNote = ` (+${estMiles.toLocaleString()} mi est.)`;
+            }
+          } else if (tp === "cashback") {
+            const cb = tx.amount * (Number(usedCard.cashback_pct || 0) / 100);
+            milesNote = ` (+${fmt(cb, 2)} cashback est.)`;
+          } else if (tp === "debit" && usedCard.linked_account) {
+            milesNote = ` (${usedCard.linked_account})`;
           }
         }
 
@@ -1576,12 +1877,83 @@
       render();
     }));
 
-    // Overview asset edits
+    // Overview customisable accounts & liabilities
+    document.querySelectorAll(".asset-name-edit").forEach(el => el.addEventListener("change", () => {
+      const i = Number(el.dataset.i);
+      const oldName = state.assets[i].name;
+      const newName = el.value.trim() || oldName;
+      state.assets[i].name = newName;
+      // Keep debit card linked_account in sync if renamed
+      state.cards.forEach(c => { if (c.linked_account === oldName) c.linked_account = newName; });
+      saveState(true);
+      toast(`Renamed account to "${newName}"`);
+    }));
+    document.querySelectorAll(".asset-cat-edit").forEach(el => el.addEventListener("change", () => {
+      state.assets[Number(el.dataset.i)].category = el.value;
+      saveState(true);
+      render();
+    }));
+    document.querySelectorAll(".asset-yield-edit").forEach(el => el.addEventListener("change", () => {
+      state.assets[Number(el.dataset.i)].yield_pct = Math.max(0, parseFloat(el.value) || 0);
+      saveState(true);
+    }));
     document.querySelectorAll(".asset-edit").forEach(el => el.addEventListener("change", () => {
       state.assets[Number(el.dataset.i)].value = Math.max(0, parseFloat(el.value) || 0);
       saveState(true);
       render();
     }));
+    document.querySelectorAll(".asset-del").forEach(el => el.addEventListener("click", () => {
+      const idx = Number(el.dataset.i);
+      const removed = state.assets.splice(idx, 1)[0];
+      state.cards.forEach(c => { if (c.linked_account === removed?.name) c.linked_account = ""; });
+      saveState(true);
+      toast(`Removed account "${removed?.name || ""}"`);
+      render();
+    }));
+    document.getElementById("addAssetForm")?.addEventListener("submit", e => {
+      e.preventDefault();
+      const name = document.getElementById("newAssetName")?.value.trim();
+      if (!name) return;
+      state.assets.push({
+        id: "acct-" + Date.now(),
+        name,
+        category: document.getElementById("newAssetCat")?.value || "Cash",
+        value: Math.max(0, parseFloat(document.getElementById("newAssetVal")?.value) || 0),
+        yield_pct: 0
+      });
+      saveState(true);
+      toast(`Added account "${name}"`);
+      render();
+    });
+    document.querySelectorAll(".liab-name-edit").forEach(el => el.addEventListener("change", () => {
+      state.liabilities[Number(el.dataset.i)].name = el.value.trim() || "Liability";
+      saveState(true);
+    }));
+    document.querySelectorAll(".liab-edit").forEach(el => el.addEventListener("change", () => {
+      state.liabilities[Number(el.dataset.i)].value = Math.max(0, parseFloat(el.value) || 0);
+      saveState(true);
+      render();
+    }));
+    document.querySelectorAll(".liab-del").forEach(el => el.addEventListener("click", () => {
+      const removed = state.liabilities.splice(Number(el.dataset.i), 1)[0];
+      saveState(true);
+      toast(`Removed liability "${removed?.name || ""}"`);
+      render();
+    }));
+    document.getElementById("addLiabForm")?.addEventListener("submit", e => {
+      e.preventDefault();
+      const name = document.getElementById("newLiabName")?.value.trim();
+      if (!name) return;
+      state.liabilities.push({
+        id: "liab-" + Date.now(),
+        name,
+        category: "Liability",
+        value: Math.max(0, parseFloat(document.getElementById("newLiabVal")?.value) || 0)
+      });
+      saveState(true);
+      toast(`Added liability "${name}"`);
+      render();
+    });
 
     // CPF edits
     const bindNum = (id, fn, evt = "change") => {

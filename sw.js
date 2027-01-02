@@ -1,4 +1,4 @@
-const CACHE_NAME = "sg-finance-pwa-v4";
+const CACHE_NAME = "sg-finance-pwa-v5";
 const ASSETS = [
   "./",
   "./index.html",
