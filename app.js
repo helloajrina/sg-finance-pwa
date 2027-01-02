@@ -99,7 +99,33 @@
   let activeTab = window.innerWidth < 768 ? "add" : "overview";
   let selectedCat = state.monthly_budget[0]?.category || "Food & Hawker";
   let selectedMethod = "PayNow";
+  let showNewCatForm = false;
   let syncStatus = { kind: "idle", label: "Local" };
+
+  const escHtml = (s) => String(s ?? "").replace(/[&<>"']/g, ch => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[ch]));
+
+  function addCategory(rawName, rawBudget) {
+    const name = String(rawName || "").trim();
+    if (!name) { toast("Enter a category name."); return false; }
+    const existing = state.monthly_budget.find(b => b.category.toLowerCase() === name.toLowerCase());
+    if (existing) {
+      selectedCat = existing.category;
+      showNewCatForm = false;
+      toast(`Category "${existing.category}" already exists — selected.`);
+      render();
+      return false;
+    }
+    const budget = Math.max(0, parseFloat(rawBudget) || 0);
+    state.monthly_budget.push({ category: name, budget });
+    selectedCat = name;
+    showNewCatForm = false;
+    saveState(true);
+    toast(`Added category "${name}"`);
+    render();
+    return true;
+  }
 
   function loadJSON(key, fallback) {
     try {
@@ -473,8 +499,16 @@
             <div>
               <div class="kpi-label" style="margin-bottom:6px;">Category</div>
               <div class="chips">
-                ${state.monthly_budget.map(b => `<button type="button" class="chip qa-cat ${b.category === selectedCat ? "active" : ""}" data-cat="${b.category}">${b.category}</button>`).join("")}
+                ${state.monthly_budget.map(b => `<button type="button" class="chip qa-cat ${b.category === selectedCat ? "active" : ""}" data-cat="${escHtml(b.category)}">${escHtml(b.category)}</button>`).join("")}
+                <button type="button" class="chip" id="btnToggleNewCat" style="border-style:dashed;">${showNewCatForm ? "Cancel" : "+ Category"}</button>
               </div>
+              ${showNewCatForm ? `
+                <div style="display:grid;grid-template-columns:1fr 110px auto;gap:6px;margin-top:8px;">
+                  <input id="qaNewCatName" type="text" placeholder="e.g. Pets, Gym, Coffee" />
+                  <input id="qaNewCatBudget" type="number" min="0" step="10" placeholder="Budget S$" />
+                  <button type="button" id="btnSaveNewCat" class="btn btn-primary btn-sm">Add</button>
+                </div>
+              ` : ""}
             </div>
             <div>
               <div class="kpi-label" style="margin-bottom:6px;">Payment Method</div>
@@ -544,21 +578,30 @@
         <section class="card">
           <h2>Monthly Budget (${monthISO()})</h2>
           <div class="stack" style="gap:10px;">
-            ${state.monthly_budget.map(b => {
+            ${state.monthly_budget.map((b, i) => {
               const act = monthMap[b.category] || 0;
-              const pct = Math.min(100, b.budget > 0 ? (act / b.budget) * 100 : 0);
-              const over = act > b.budget;
+              const pct = Math.min(100, b.budget > 0 ? (act / b.budget) * 100 : (act > 0 ? 100 : 0));
+              const over = b.budget > 0 && act > b.budget;
               return `
                 <div>
-                  <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;">
-                    <span>${b.category}</span>
-                    <span class="mono ${over ? "text-danger" : "muted"}">${fmt(act, 0)} / ${fmt(b.budget, 0)}</span>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;margin-bottom:4px;">
+                    <span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escHtml(b.category)}</span>
+                    <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                      <span class="mono ${over ? "text-danger" : "muted"}">${fmt(act, 0)} /</span>
+                      <input class="budget-edit mono" data-i="${i}" type="number" min="0" step="10" value="${b.budget}" style="width:76px;text-align:right;padding:3px 6px;font-size:12px;" title="Edit monthly budget" />
+                      <button type="button" class="btn btn-sm btn-danger cat-del" data-i="${i}" style="padding:2px 7px;" title="Remove category">×</button>
+                    </div>
                   </div>
                   <div class="bar-track"><div class="bar-fill" style="width:${pct}%;background:${over ? "var(--danger)" : "var(--primary)"};"></div></div>
                 </div>
               `;
             }).join("")}
           </div>
+          <form id="ovNewCatForm" style="display:grid;grid-template-columns:1fr 100px auto;gap:6px;margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+            <input id="ovNewCatName" type="text" placeholder="New category (e.g. Gym)" required style="font-size:13px;padding:7px 9px;" />
+            <input id="ovNewCatBudget" type="number" min="0" step="10" placeholder="Budget S$" style="font-size:13px;padding:7px 9px;" />
+            <button type="submit" class="btn btn-primary btn-sm">+ Add</button>
+          </form>
         </section>
 
         <section class="card stack" style="gap:12px;">
@@ -877,7 +920,48 @@
       saveState(true);
       render();
     }));
+    document.getElementById("btnToggleNewCat")?.addEventListener("click", () => {
+      showNewCatForm = !showNewCatForm;
+      render();
+      if (showNewCatForm) document.getElementById("qaNewCatName")?.focus();
+    });
+    document.getElementById("btnSaveNewCat")?.addEventListener("click", () => {
+      const name = document.getElementById("qaNewCatName")?.value;
+      const budget = document.getElementById("qaNewCatBudget")?.value;
+      addCategory(name, budget);
+    });
+    document.getElementById("qaNewCatName")?.addEventListener("keydown", e => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        addCategory(e.target.value, document.getElementById("qaNewCatBudget")?.value);
+      }
+    });
     document.getElementById("btnQuickCsv")?.addEventListener("click", exportTransactionsCsv);
+
+    // Overview category & budget management
+    document.getElementById("ovNewCatForm")?.addEventListener("submit", e => {
+      e.preventDefault();
+      addCategory(document.getElementById("ovNewCatName")?.value, document.getElementById("ovNewCatBudget")?.value);
+    });
+    document.querySelectorAll(".budget-edit").forEach(el => el.addEventListener("change", () => {
+      state.monthly_budget[Number(el.dataset.i)].budget = Math.max(0, parseFloat(el.value) || 0);
+      saveState(true);
+      render();
+    }));
+    document.querySelectorAll(".cat-del").forEach(el => el.addEventListener("click", () => {
+      if (state.monthly_budget.length <= 1) {
+        toast("Keep at least one category.");
+        return;
+      }
+      const idx = Number(el.dataset.i);
+      const removed = state.monthly_budget.splice(idx, 1)[0];
+      if (selectedCat === removed.category) {
+        selectedCat = state.monthly_budget[0].category;
+      }
+      saveState(true);
+      toast(`Removed "${removed.category}"`);
+      render();
+    }));
 
     // Overview asset edits
     document.querySelectorAll(".asset-edit").forEach(el => el.addEventListener("change", () => {
